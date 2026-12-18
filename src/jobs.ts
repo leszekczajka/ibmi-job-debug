@@ -48,22 +48,43 @@ export const DEFAULT_RECENT_COUNT = 10;
 
 const marks = (n: number) => Array(n).fill("?").join(", ");
 
-export function buildJobQuery(options: JobQueryOptions): Query {
+const SELECT_JOBS = [
+  `SELECT JOB_NAME, JOB_NAME_SHORT, JOB_USER, JOB_NUMBER, JOB_STATUS, JOB_TYPE,`,
+  `       SUBSYSTEM, FUNCTION_TYPE, FUNCTION, AUTHORIZATION_NAME`,
+  `  FROM TABLE(QSYS2.ACTIVE_JOB_INFO(DETAILED_INFO => 'NONE')) X`,
+].join("\n");
+
+/** Conditions every job list shares: job types, excluded names, and never the SQL job running the query. */
+function baseConditions(jobTypes: string[], excludeNames: string[]): { where: string[]; bindings: string[] } {
   const bindings: string[] = [];
-  // Never list the SQL job that runs this query (a QZDASOINIT of Code for IBM i running as me).
+  // The SQL job that runs this query is a QZDASOINIT of Code for IBM i running as me: never list it.
   const where: string[] = [`JOB_NAME <> QSYS2.JOB_NAME`];
 
-  const jobTypes = options.jobTypes.map(t => t.trim().toUpperCase()).filter(Boolean);
-  if (jobTypes.length) {
-    where.push(`JOB_TYPE IN (${marks(jobTypes.length)})`);
-    bindings.push(...jobTypes);
+  const types = jobTypes.map(t => t.trim().toUpperCase()).filter(Boolean);
+  if (types.length) {
+    where.push(`JOB_TYPE IN (${marks(types.length)})`);
+    bindings.push(...types);
   }
 
-  const exclude = options.excludeNames.map(n => n.trim().toUpperCase()).filter(Boolean);
+  const exclude = excludeNames.map(n => n.trim().toUpperCase()).filter(Boolean);
   if (exclude.length) {
     where.push(`JOB_NAME_SHORT NOT IN (${marks(exclude.length)})`);
     bindings.push(...exclude);
   }
+  return { where, bindings };
+}
+
+function finishQuery(where: string[], bindings: string[], orderBy: string): Query {
+  const sql = [
+    SELECT_JOBS,
+    where.length ? ` WHERE ${where.join("\n   AND ")}` : ``,
+    ` ORDER BY ${orderBy}`,
+  ].filter(Boolean).join("\n");
+  return { sql, bindings };
+}
+
+export function buildJobQuery(options: JobQueryOptions): Query {
+  const { where, bindings } = baseConditions(options.jobTypes, options.excludeNames);
 
   // Which jobs are in scope; recently debugged jobs are always included.
   let scope: string | undefined;
@@ -85,15 +106,80 @@ export function buildJobQuery(options: JobQueryOptions): Query {
     where.push(parts.length > 1 ? `(${parts.join(" OR ")})` : scope);
   }
 
-  const sql = [
-    `SELECT JOB_NAME, JOB_NAME_SHORT, JOB_USER, JOB_NUMBER, JOB_STATUS, JOB_TYPE,`,
-    `       SUBSYSTEM, FUNCTION_TYPE, FUNCTION, AUTHORIZATION_NAME`,
-    `  FROM TABLE(QSYS2.ACTIVE_JOB_INFO(DETAILED_INFO => 'NONE')) X`,
-    where.length ? ` WHERE ${where.join("\n   AND ")}` : ``,
-    ` ORDER BY JOB_NAME_SHORT, JOB_USER, JOB_NUMBER`,
-  ].filter(Boolean).join("\n");
+  return finishQuery(where, bindings, `JOB_NAME_SHORT, JOB_USER, JOB_NUMBER`);
+}
 
-  return { sql, bindings };
+/** A Job Browser filter. Each criterion is a comma-separated list; * is a wildcard; empty or *ALL means any. */
+export interface JobFilter {
+  name: string;
+  subsystem?: string;
+  /** User profile(s); *CURRENT means the connected user (as job user or as current user). */
+  user?: string;
+  job?: string;
+  status?: string;
+}
+
+export const DEFAULT_FILTERS: JobFilter[] = [
+  { name: "Waiting for a reply (MSGW)", status: "MSGW" },
+  { name: "My jobs", user: "*CURRENT" },
+];
+
+/** Splits a criterion into upper-case values; undefined when it means "any". */
+export function criterionValues(value: string | undefined): string[] | undefined {
+  const values = (value ?? "").split(/[,\s]+/).map(v => v.trim().toUpperCase()).filter(Boolean);
+  if (!values.length || values.includes("*ALL") || values.includes("*")) return undefined;
+  return values;
+}
+
+/** column = ? for exact values, column LIKE ? ESCAPE for values with * (where _ and % are literal). */
+function matchAny(column: string, values: string[], bindings: string[]): string {
+  const parts = values.map(v => {
+    if (v.includes("*")) {
+      bindings.push(v.replace(/[\\%_]/g, c => "\\" + c).replace(/\*/g, "%"));
+      return `${column} LIKE ? ESCAPE '\\'`;
+    }
+    bindings.push(v);
+    return `${column} = ?`;
+  });
+  return parts.length > 1 ? `(${parts.join(" OR ")})` : parts[0];
+}
+
+export function buildFilterQuery(filter: JobFilter, options: { me: string; jobTypes: string[]; excludeNames: string[] }): Query {
+  const { where, bindings } = baseConditions(options.jobTypes, options.excludeNames);
+
+  const subsystems = criterionValues(filter.subsystem);
+  if (subsystems) where.push(matchAny("SUBSYSTEM", subsystems, bindings));
+
+  const users = criterionValues(filter.user);
+  if (users) {
+    const me = options.me.toUpperCase();
+    const others = users.filter(u => u !== "*CURRENT");
+    const parts: string[] = [];
+    if (users.includes("*CURRENT")) {
+      parts.push(`JOB_USER = ? OR AUTHORIZATION_NAME = ?`);
+      bindings.push(me, me);
+    }
+    if (others.length) parts.push(matchAny("JOB_USER", others, bindings));
+    where.push(parts.length > 1 || users.includes("*CURRENT") ? `(${parts.join(" OR ")})` : parts[0]);
+  }
+
+  const jobs = criterionValues(filter.job);
+  if (jobs) where.push(matchAny("JOB_NAME_SHORT", jobs, bindings));
+
+  const statuses = criterionValues(filter.status);
+  if (statuses) where.push(matchAny("JOB_STATUS", statuses, bindings));
+
+  return finishQuery(where, bindings, `SUBSYSTEM, JOB_NAME_SHORT, JOB_USER, JOB_NUMBER`);
+}
+
+/** Jobs grouped by subsystem (jobs outside a subsystem under ""), in the order they come. */
+export function bySubsystem(jobs: ActiveJob[]): Map<string, ActiveJob[]> {
+  const map = new Map<string, ActiveJob[]>();
+  for (const job of jobs) {
+    const list = map.get(job.subsystem);
+    if (list) list.push(job); else map.set(job.subsystem, [job]);
+  }
+  return map;
 }
 
 /**
@@ -107,7 +193,7 @@ export function buildInquiryQueries(jobId: string): Query[] {
 export function buildOperatorInquiryQuery(jobId: string): Query {
   return {
     sql: [
-      `SELECT MESSAGE_ID, MESSAGE_TEXT`,
+      `SELECT 'QSYSOPR' AS SOURCE, MESSAGE_ID, MESSAGE_TEXT, MESSAGE_SECOND_LEVEL_TEXT, HEX(MESSAGE_KEY) AS MESSAGE_KEY`,
       `  FROM QSYS2.MESSAGE_QUEUE_INFO`,
       ` WHERE MESSAGE_QUEUE_LIBRARY = 'QSYS' AND MESSAGE_QUEUE_NAME = 'QSYSOPR'`,
       `   AND MESSAGE_TYPE = 'INQUIRY' AND FROM_JOB = ?`,
@@ -121,7 +207,7 @@ export function buildOperatorInquiryQuery(jobId: string): Query {
 export function buildJobLogInquiryQuery(jobId: string): Query {
   return {
     sql: [
-      `SELECT MESSAGE_ID, MESSAGE_TEXT`,
+      `SELECT 'JOBLOG' AS SOURCE, MESSAGE_ID, MESSAGE_TEXT, MESSAGE_SECOND_LEVEL_TEXT, HEX(MESSAGE_KEY) AS MESSAGE_KEY`,
       `  FROM TABLE(QSYS2.JOBLOG_INFO(JOB_NAME => ?, IGNORE_ERRORS => 'YES')) X`,
       ` WHERE MESSAGE_TYPE = 'INQUIRY'`,
       ` ORDER BY ORDINAL_POSITION DESC`,
@@ -204,4 +290,33 @@ export function groupJobs(jobs: ActiveJob[], recent: RecentJob[], scope: JobScop
     (job.status === "MSGW" ? groups.msgw : groups.other).push(job);
   }
   return groups;
+}
+
+export interface Inquiry {
+  /** QSYSOPR: the reply can be sent with SNDRPY; JOBLOG: shown only. */
+  source: "QSYSOPR" | "JOBLOG";
+  id: string;
+  text: string;
+  help: string;
+  /** Message key in hex (8 characters). */
+  key: string;
+}
+
+export function rowToInquiry(row: Record<string, unknown>): Inquiry {
+  return {
+    source: str(row.SOURCE) === "QSYSOPR" ? "QSYSOPR" : "JOBLOG",
+    id: str(row.MESSAGE_ID),
+    text: str(row.MESSAGE_TEXT),
+    help: str(row.MESSAGE_SECOND_LEVEL_TEXT),
+    key: str(row.MESSAGE_KEY).toUpperCase(),
+  };
+}
+
+/** SNDRPY for an inquiry in QSYSOPR. The reply is quoted, with quotes doubled. */
+export function buildReplyCommand(inquiry: Inquiry, reply: string): string {
+  if (inquiry.source !== "QSYSOPR" || !/^[0-9A-F]{8}$/.test(inquiry.key)) {
+    throw new Error("Only a message in QSYSOPR can be answered here.");
+  }
+  const rpy = reply.replace(/'/g, "''");
+  return `SNDRPY MSGKEY(X'${inquiry.key}') MSGQ(QSYS/QSYSOPR) RPY('${rpy}') RMV(*NO)`;
 }

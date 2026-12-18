@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
-import { ActiveJob, addRecent, buildInquiryQueries, buildJobQuery, groupJobs, parseJobId, rowToJob } from "../src/jobs";
+import {
+  ActiveJob, addRecent, buildFilterQuery, buildInquiryQueries, buildJobQuery, buildReplyCommand, bySubsystem,
+  criterionValues, groupJobs, parseJobId, rowToInquiry, rowToJob,
+} from "../src/jobs";
 
 const job = (id: string, status = "DEQW", currentUser?: string): ActiveJob => {
   const [number, user, name] = id.split("/");
@@ -107,4 +110,54 @@ test("grouping: recent first (all instances), then MSGW, then my jobs; others' j
   assert.deepEqual(recentMsgw.recent.map(j => j.number), ["000002"]);
   assert.deepEqual(recentMsgw.msgw, []);
   assert.deepEqual(recentMsgw.other, []);
+});
+
+const opts = { me: "pg_dp0326", jobTypes: ["BCH"], excludeNames: [] as string[] };
+
+test("filter criteria: lists, *ALL and empty mean any", () => {
+  assert.deepEqual(criterionValues(" sftdevm*, qbatch "), ["SFTDEVM*", "QBATCH"]);
+  assert.equal(criterionValues(""), undefined);
+  assert.equal(criterionValues("*ALL"), undefined);
+  assert.equal(criterionValues("*"), undefined);
+});
+
+test("filter query: MSGW", () => {
+  const q = buildFilterQuery({ name: "x", status: "MSGW" }, opts);
+  assert.match(q.sql, /JOB_STATUS = \?/);
+  assert.deepEqual(q.bindings, ["BCH", "MSGW"]);
+  assert.equal(count(q.sql), q.bindings.length);
+});
+
+test("filter query: *CURRENT user, wildcards with literal underscore", () => {
+  const q = buildFilterQuery({ name: "x", user: "*CURRENT, DV_*_SFT", subsystem: "SFTDEVM*", job: "PUB_STA" }, opts);
+  assert.equal(count(q.sql), q.bindings.length);
+  assert.match(q.sql, /\(JOB_USER = \? OR AUTHORIZATION_NAME = \? OR JOB_USER LIKE \? ESCAPE '\\'\)/);
+  assert.match(q.sql, /SUBSYSTEM LIKE \? ESCAPE/);
+  assert.match(q.sql, /JOB_NAME_SHORT = \?/);
+  assert.deepEqual(q.bindings, ["BCH", "SFTDEVM%", "PG_DP0326", "PG_DP0326", "DV\\_%\\_SFT", "PUB_STA"]);
+});
+
+test("filter query: no criteria lists everything but the base conditions", () => {
+  const q = buildFilterQuery({ name: "all" }, { ...opts, jobTypes: [] });
+  assert.match(q.sql, /WHERE JOB_NAME <> QSYS2\.JOB_NAME\n ORDER BY SUBSYSTEM/);
+  assert.deepEqual(q.bindings, []);
+});
+
+test("jobs grouped by subsystem in order", () => {
+  const a = { ...job("000001/U/A"), subsystem: "QBATCH" };
+  const b = { ...job("000002/U/B"), subsystem: "QINTER" };
+  const c = { ...job("000003/U/C"), subsystem: "QBATCH" };
+  const groups = bySubsystem([a, b, c]);
+  assert.deepEqual([...groups.keys()], ["QBATCH", "QINTER"]);
+  assert.deepEqual(groups.get("QBATCH")!.map(j => j.name), ["A", "C"]);
+});
+
+test("reply command: QSYSOPR only, quotes doubled", () => {
+  const inquiry = rowToInquiry({ SOURCE: "QSYSOPR", MESSAGE_ID: "ERR0001", MESSAGE_TEXT: "t", MESSAGE_KEY: "0000a1b2" });
+  assert.equal(buildReplyCommand(inquiry, "R"), "SNDRPY MSGKEY(X'0000A1B2') MSGQ(QSYS/QSYSOPR) RPY('R') RMV(*NO)");
+  assert.equal(buildReplyCommand(inquiry, "it's"), "SNDRPY MSGKEY(X'0000A1B2') MSGQ(QSYS/QSYSOPR) RPY('it''s') RMV(*NO)");
+  const fromLog = rowToInquiry({ SOURCE: "JOBLOG", MESSAGE_ID: "RNQ0102", MESSAGE_KEY: "0000A1B2" });
+  assert.throws(() => buildReplyCommand(fromLog, "C"));
+  const badKey = rowToInquiry({ SOURCE: "QSYSOPR", MESSAGE_KEY: "XYZ" });
+  assert.throws(() => buildReplyCommand(badKey, "C"));
 });

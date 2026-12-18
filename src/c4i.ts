@@ -10,6 +10,8 @@ export interface C4iConnection {
   currentUser: string;
   currentConnectionName?: string;
   runSQL(statements: string, options?: { bindings?: unknown[] }): Promise<Record<string, unknown>[]>;
+  /** Runs a CL command (Code for IBM i 2.x+); messages come back in data. */
+  runCL?(command: string): Promise<{ success: boolean; data: { id?: string; text?: string }[] }>;
   getConfig?(): {
     debugPort?: string | number;
     debugIgnoreCertificateErrors?: boolean;
@@ -20,6 +22,8 @@ export interface C4iConnection {
 interface C4iApi {
   instance: {
     getConnection(): C4iConnection | undefined;
+    subscribe?(context: vscode.ExtensionContext, event: string, name: string, func: Function, transient?: boolean): void;
+    onEvent?(event: string, func: Function): void;
   };
 }
 
@@ -35,6 +39,35 @@ export async function getConnection(): Promise<C4iConnection | undefined> {
   } catch {
     return undefined;
   }
+}
+
+/** Calls func when Code for IBM i connects or disconnects. */
+export async function onConnectionChange(context: vscode.ExtensionContext, func: () => void) {
+  const ext = vscode.extensions.getExtension<C4iApi>(CODE_FOR_IBMI_ID);
+  if (!ext) return;
+  const api = ext.isActive ? ext.exports : await ext.activate();
+  const instance = api?.instance;
+  if (!instance) return;
+  for (const event of ["connected", "disconnected"]) {
+    if (typeof instance.subscribe === "function") {
+      instance.subscribe(context, event, `Job Debug: ${event}`, func);
+    } else if (typeof instance.onEvent === "function") {
+      instance.onEvent(event, func);
+    }
+  }
+}
+
+/** Runs a CL command and throws with the IBM i messages when it fails. */
+export async function runCL(connection: C4iConnection, command: string): Promise<void> {
+  if (typeof connection.runCL === "function") {
+    const result = await connection.runCL(command);
+    if (!result.success) {
+      const messages = result.data.map(m => `${m.id ?? ""} ${m.text ?? ""}`.trim()).filter(Boolean);
+      throw new Error(messages.join("\n") || `${command} failed.`);
+    }
+    return;
+  }
+  await connection.runSQL(`CALL QSYS2.QCMDEXC(?)`, { bindings: [command] });
 }
 
 /** Debug settings of the Code for IBM i connection (the same ones its batch debug uses). */

@@ -26,11 +26,24 @@ The debugger stops the job where it is and shows the current line. For a job in 
 
 List buttons: refresh, only jobs in MSGW, and your jobs (plus every MSGW job) / all users.
 
+## Job Browser
+
+A **Job Browser** view in the IBM i side bar (with Object Browser) lists active jobs by **filter** and, under each filter, by **subsystem**.
+
+- Two filters to start with: **Waiting for a reply (MSGW)** and **My jobs**. Add your own with **+**: a name and, each as a comma-separated list with `*` as a wildcard, subsystems, job users (`*CURRENT` = you), job names and statuses. Edit or delete a filter from its context menu
+- Jobs in MSGW have a warning icon, the message ID next to them and the message in the tooltip
+- **Debug** (bug icon) attaches the debugger to the job, the same way as the command
+- **Reply to Message...** (reply icon, jobs in MSGW whose message is in QSYSOPR): shows the message with its help text, asks for the reply, asks you to confirm and sends it (`SNDRPY`)
+- **Copy Job ID**, **Refresh**, **Reset Filters to Defaults**
+
+Filters are kept per system in VS Code, not on the IBM i.
+
 ## Requirements
 
 - [Code for IBM i](https://marketplace.visualstudio.com/items?itemName=halcyontechltd.code-for-ibmi) and [IBM i Debug](https://marketplace.visualstudio.com/items?itemName=IBM.ibmidebug)
 - IBM i Debug Service PTFs, the Debug Server (`STRDBGSVR`) and the Debug Service running
 - Authority to debug the job: for a job of another user, `*SERVICE` special authority (or the `QIBM_SERVICE_JOB` function usage) and authority to that user profile
+- To answer a message from the Job Browser: authority to the QSYSOPR message queue
 
 ## Settings
 

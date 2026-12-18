@@ -1,9 +1,7 @@
 import * as vscode from "vscode";
 import { C4iConnection } from "./c4i";
-import {
-  ActiveJob, JobScope, RecentJob,
-  buildInquiryQueries, buildJobQuery, groupJobs, parseJobId, rowToJob,
-} from "./jobs";
+import { fetchInquiry, inquirySummary } from "./inquiry";
+import { ActiveJob, JobScope, RecentJob, buildJobQuery, groupJobs, parseJobId, rowToJob } from "./jobs";
 
 /** What the user picked: a listed job, or a job ID typed by hand. */
 export type PickedJob = { job: ActiveJob } | { jobId: string };
@@ -117,17 +115,8 @@ export async function pickJob(connection: C4iConnection, recent: RecentJob[]): P
       const waiting = jobs.filter(j => j.status === "MSGW" && !inquiries.has(j.jobId)).slice(0, MAX_INQUIRIES);
       const found = new Map(inquiries);
       for (const job of waiting) {
-        for (const q of buildInquiryQueries(job.jobId)) {
-          try {
-            const [row] = await connection.runSQL(q.sql, { bindings: q.bindings });
-            if (row) {
-              found.set(job.jobId, `${String(row.MESSAGE_ID ?? "").trim()} ${String(row.MESSAGE_TEXT ?? "").trim()}`.trim());
-              break;
-            }
-          } catch {
-            // No authority to the queue or job log, or an older system: try the next place.
-          }
-        }
+        const inquiry = await fetchInquiry(connection, job.jobId);
+        if (inquiry) found.set(job.jobId, inquirySummary(inquiry));
       }
       if (id !== loadId) return;
       inquiries = found;

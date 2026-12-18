@@ -1,0 +1,313 @@
+import * as vscode from "vscode";
+import { C4iConnection, getConnection, runCL } from "./c4i";
+import { JobDebugger } from "./debugger";
+import { fetchInquiry, inquirySummary } from "./inquiry";
+import {
+  ActiveJob, DEFAULT_FILTERS, Inquiry, JobFilter,
+  buildFilterQuery, buildReplyCommand, bySubsystem, criterionValues, rowToJob,
+} from "./jobs";
+
+export const VIEW_ID = "jobDebug.jobBrowser";
+const FILTERS_KEY = "jobDebug.filters:";
+const MAX_INQUIRIES = 25;
+
+interface FilterNode { kind: "filter"; index: number; filter: JobFilter }
+interface SubsystemNode { kind: "subsystem"; filterIndex: number; name: string; jobs: ActiveJob[] }
+interface JobNode { kind: "job"; filterIndex: number; job: ActiveJob }
+interface MessageNode { kind: "message"; text: string; icon: string }
+type Node = FilterNode | SubsystemNode | JobNode | MessageNode;
+
+interface FilterResult {
+  jobs: ActiveJob[];
+  inquiries: Map<string, Inquiry>;
+  error?: string;
+}
+
+/** Job Browser: user-defined filters, the subsystems their jobs run in, and the jobs. */
+export class JobBrowser implements vscode.TreeDataProvider<Node> {
+  private readonly changed = new vscode.EventEmitter<Node | undefined>();
+  readonly onDidChangeTreeData = this.changed.event;
+  /** Jobs per filter index, loaded when the filter is expanded; cleared on refresh. */
+  private readonly results = new Map<number, Promise<FilterResult>>();
+
+  constructor(private readonly context: vscode.ExtensionContext) {}
+
+  refresh() {
+    this.results.clear();
+    this.changed.fire(undefined);
+  }
+
+  // ----- Filters -----
+
+  private filtersKey(connection: C4iConnection) {
+    return FILTERS_KEY + connection.currentHost.toLowerCase();
+  }
+
+  getFilters(connection: C4iConnection): JobFilter[] {
+    return this.context.globalState.get<JobFilter[]>(this.filtersKey(connection)) ?? DEFAULT_FILTERS;
+  }
+
+  async setFilters(connection: C4iConnection, filters: JobFilter[]) {
+    await this.context.globalState.update(this.filtersKey(connection), filters);
+    this.refresh();
+  }
+
+  // ----- Tree -----
+
+  async getChildren(node?: Node): Promise<Node[]> {
+    const connection = await getConnection();
+    if (!connection) return [];
+
+    if (!node) {
+      return this.getFilters(connection).map((filter, index) => ({ kind: "filter", index, filter }));
+    }
+
+    if (node.kind === "filter") {
+      const result = await this.load(connection, node);
+      if (result.error) return [{ kind: "message", text: result.error, icon: "error" }];
+      if (!result.jobs.length) return [{ kind: "message", text: "No jobs", icon: "info" }];
+      return [...bySubsystem(result.jobs)].map(([name, jobs]) => ({ kind: "subsystem", filterIndex: node.index, name, jobs }));
+    }
+
+    if (node.kind === "subsystem") {
+      return node.jobs.map(job => ({ kind: "job", filterIndex: node.filterIndex, job }));
+    }
+    return [];
+  }
+
+  private load(connection: C4iConnection, node: FilterNode): Promise<FilterResult> {
+    let result = this.results.get(node.index);
+    if (!result) {
+      result = this.query(connection, node.filter);
+      this.results.set(node.index, result);
+    }
+    return result;
+  }
+
+  private async query(connection: C4iConnection, filter: JobFilter): Promise<FilterResult> {
+    const settings = vscode.workspace.getConfiguration("jobDebug");
+    try {
+      const q = buildFilterQuery(filter, {
+        me: connection.currentUser,
+        jobTypes: settings.get<string[]>("jobTypes", ["BCH", "BCI", "INT", "PJ"]),
+        excludeNames: settings.get<string[]>("excludeJobNames", []),
+      });
+      const jobs = (await connection.runSQL(q.sql, { bindings: q.bindings })).map(rowToJob);
+      const inquiries = new Map<string, Inquiry>();
+      for (const job of jobs.filter(j => j.status === "MSGW").slice(0, MAX_INQUIRIES)) {
+        const inquiry = await fetchInquiry(connection, job.jobId);
+        if (inquiry) inquiries.set(job.jobId, inquiry);
+      }
+      return { jobs, inquiries };
+    } catch (e) {
+      return { jobs: [], inquiries: new Map(), error: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  /** The message a listed job waits on, if it was read when the filter was loaded. */
+  async cachedInquiry(node: JobNode): Promise<Inquiry | undefined> {
+    return (await this.results.get(node.filterIndex))?.inquiries.get(node.job.jobId);
+  }
+
+  async getTreeItem(node: Node): Promise<vscode.TreeItem> {
+    switch (node.kind) {
+      case "filter": {
+        const item = new vscode.TreeItem(node.filter.name, vscode.TreeItemCollapsibleState.Collapsed);
+        item.id = `filter:${node.index}:${node.filter.name}`;
+        item.iconPath = new vscode.ThemeIcon(criterionValues(node.filter.status)?.includes("MSGW") ? "bell" : "filter");
+        item.description = describeFilter(node.filter);
+        item.contextValue = "filter";
+        return item;
+      }
+      case "subsystem": {
+        const waiting = node.jobs.filter(j => j.status === "MSGW").length;
+        const item = new vscode.TreeItem(node.name || "(no subsystem)",
+          waiting ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+        item.id = `sbs:${node.filterIndex}:${node.name}`;
+        item.iconPath = new vscode.ThemeIcon("server-environment");
+        item.description = `${node.jobs.length} ${node.jobs.length === 1 ? "job" : "jobs"}` + (waiting ? ` · ${waiting} MSGW` : "");
+        item.contextValue = "subsystem";
+        return item;
+      }
+      case "job": {
+        const job = node.job;
+        const inquiry = await this.cachedInquiry(node);
+        const item = new vscode.TreeItem(job.name, vscode.TreeItemCollapsibleState.None);
+        item.id = `job:${node.filterIndex}:${job.jobId}`;
+        item.description = `${job.user}  ${job.number}  ${job.status}` + (inquiry ? `  ${inquiry.id}` : "");
+        item.iconPath = job.status === "MSGW"
+          ? new vscode.ThemeIcon("warning", new vscode.ThemeColor("list.warningForeground"))
+          : new vscode.ThemeIcon(job.type === "INT" ? "terminal" : "server-process");
+        item.tooltip = jobTooltip(job, inquiry);
+        item.contextValue = job.status === "MSGW" ? (inquiry?.source === "QSYSOPR" ? "job_msgw_reply" : "job_msgw") : "job";
+        return item;
+      }
+      case "message": {
+        const item = new vscode.TreeItem(node.text, vscode.TreeItemCollapsibleState.None);
+        item.iconPath = new vscode.ThemeIcon(node.icon);
+        item.tooltip = node.text;
+        return item;
+      }
+    }
+  }
+}
+
+function describeFilter(filter: JobFilter): string {
+  const parts: string[] = [];
+  if (criterionValues(filter.subsystem)) parts.push(`sbs ${filter.subsystem}`);
+  if (criterionValues(filter.user)) parts.push(`user ${filter.user}`);
+  if (criterionValues(filter.job)) parts.push(`job ${filter.job}`);
+  if (criterionValues(filter.status)) parts.push(`status ${filter.status}`);
+  return parts.join(" · ") || "all jobs";
+}
+
+function jobTooltip(job: ActiveJob, inquiry: Inquiry | undefined): vscode.MarkdownString {
+  const md = new vscode.MarkdownString(undefined, true);
+  md.appendMarkdown(`**${job.jobId}**\n\n`);
+  md.appendMarkdown(`Status: ${job.status} · Type: ${job.type} · Subsystem: ${job.subsystem || "-"}\n\n`);
+  if (job.func) md.appendMarkdown(`Function: ${job.func}\n\n`);
+  if (job.currentUser && job.currentUser !== job.user) md.appendMarkdown(`Current user: ${job.currentUser}\n\n`);
+  if (inquiry) {
+    md.appendMarkdown(`---\n\n$(warning) **${inquiry.id}** `);
+    md.appendText(inquiry.text);
+    if (inquiry.source === "JOBLOG") md.appendMarkdown(`\n\n_(from the job log)_`);
+  }
+  return md;
+}
+
+// ----- Commands -----
+
+export function registerJobBrowser(context: vscode.ExtensionContext, jobDebugger: JobDebugger) {
+  const browser = new JobBrowser(context);
+  const view = vscode.window.createTreeView(VIEW_ID, { treeDataProvider: browser, showCollapseAll: true });
+
+  const withConnection = async (run: (connection: C4iConnection) => Promise<unknown>) => {
+    const connection = await getConnection();
+    if (!connection) {
+      vscode.window.showErrorMessage("Job Debug: connect to an IBM i with Code for IBM i first.");
+      return;
+    }
+    await run(connection);
+  };
+
+  context.subscriptions.push(
+    view,
+    vscode.commands.registerCommand("jobDebug.browser.refresh", () => browser.refresh()),
+
+    vscode.commands.registerCommand("jobDebug.browser.addFilter", () => withConnection(async connection => {
+      const filter = await editFilter();
+      if (filter) await browser.setFilters(connection, [...browser.getFilters(connection), filter]);
+    })),
+
+    vscode.commands.registerCommand("jobDebug.browser.editFilter", (node?: FilterNode) => withConnection(async connection => {
+      if (node?.kind !== "filter") return;
+      const filter = await editFilter(node.filter);
+      if (!filter) return;
+      const filters = [...browser.getFilters(connection)];
+      filters[node.index] = filter;
+      await browser.setFilters(connection, filters);
+    })),
+
+    vscode.commands.registerCommand("jobDebug.browser.deleteFilter", (node?: FilterNode) => withConnection(async connection => {
+      if (node?.kind !== "filter") return;
+      const ok = await vscode.window.showWarningMessage(
+        `Delete the filter "${node.filter.name}"?`, { modal: true }, "Delete");
+      if (ok !== "Delete") return;
+      await browser.setFilters(connection, browser.getFilters(connection).filter((_, i) => i !== node.index));
+    })),
+
+    vscode.commands.registerCommand("jobDebug.browser.resetFilters", () => withConnection(async connection => {
+      const ok = await vscode.window.showWarningMessage(
+        "Replace all Job Browser filters with the default ones (MSGW, My jobs)?", { modal: true }, "Reset");
+      if (ok === "Reset") await browser.setFilters(connection, DEFAULT_FILTERS);
+    })),
+
+    vscode.commands.registerCommand("jobDebug.browser.debug", (node?: JobNode) => withConnection(async connection => {
+      if (node?.kind === "job") await jobDebugger.attach(connection, node.job);
+    })),
+
+    vscode.commands.registerCommand("jobDebug.browser.reply", (node?: JobNode) => withConnection(async connection => {
+      if (node?.kind !== "job") return;
+      if (await replyToJob(connection, node.job)) browser.refresh();
+    })),
+
+    vscode.commands.registerCommand("jobDebug.browser.copyJobId", async (node?: JobNode) => {
+      if (node?.kind === "job") await vscode.env.clipboard.writeText(node.job.jobId);
+    }),
+  );
+
+  return browser;
+}
+
+/** Asks for a filter's name and criteria, starting from an existing filter when editing one. */
+async function editFilter(current?: JobFilter): Promise<JobFilter | undefined> {
+  const title = current ? `Edit filter "${current.name}"` : "New Job Browser filter";
+  const steps: { key: keyof JobFilter; prompt: string; placeholder: string }[] = [
+    { key: "name", prompt: "Filter name", placeholder: "e.g. SFT batch jobs" },
+    { key: "subsystem", prompt: "Subsystems (comma-separated, * as wildcard, empty = all)", placeholder: "e.g. SFTDEVM*, QBATCH" },
+    { key: "user", prompt: "Job users (comma-separated, * as wildcard, *CURRENT = you, empty = all)", placeholder: "e.g. DV_*_SFT or *CURRENT" },
+    { key: "job", prompt: "Job names (comma-separated, * as wildcard, empty = all)", placeholder: "e.g. OUT_*, PUB_STA" },
+    { key: "status", prompt: "Job statuses (comma-separated, empty = all)", placeholder: "e.g. MSGW or MSGW, LCKW" },
+  ];
+
+  const filter: JobFilter = { name: "", ...current };
+  for (const [i, step] of steps.entries()) {
+    const value = await vscode.window.showInputBox({
+      title: `${title} (${i + 1}/${steps.length})`,
+      prompt: step.prompt,
+      placeHolder: step.placeholder,
+      value: filter[step.key] ?? "",
+      ignoreFocusOut: true,
+      validateInput: v => (step.key === "name" && !v.trim() ? "Give the filter a name" : undefined),
+    });
+    if (value === undefined) return undefined;
+    const trimmed = value.trim();
+    if (step.key === "name") filter.name = trimmed;
+    else filter[step.key] = step.key === "user" ? trimmed : trimmed.toUpperCase();
+  }
+  return filter;
+}
+
+/** Shows the message a job waits on and sends the reply the user types. Returns whether a reply was sent. */
+async function replyToJob(connection: C4iConnection, job: ActiveJob): Promise<boolean> {
+  // Read it again: the job may have been answered since the list was loaded.
+  const inquiry = await fetchInquiry(connection, job.jobId);
+  if (!inquiry) {
+    vscode.window.showInformationMessage(`Job Debug: no message of ${job.jobId} could be found.`);
+    return false;
+  }
+  if (inquiry.source !== "QSYSOPR") {
+    vscode.window.showInformationMessage(
+      `Job Debug: ${inquiry.id} of ${job.jobId} is not in QSYSOPR, so it cannot be answered from here. Answer it where it was sent.`,
+      { modal: true, detail: inquiry.text });
+    return false;
+  }
+
+  const open = await vscode.window.showWarningMessage(
+    `${job.jobId} is waiting for a reply to ${inquirySummary(inquiry)}`,
+    { modal: true, detail: inquiry.help || undefined },
+    "Reply...");
+  if (open !== "Reply...") return false;
+
+  const reply = await vscode.window.showInputBox({
+    title: `Reply to ${inquiry.id} (${job.jobId})`,
+    prompt: inquiry.text,
+    placeHolder: "e.g. C, G, D, F, R",
+    ignoreFocusOut: true,
+    validateInput: v => (!v.trim() ? "Type a reply" : v.length > 132 ? "At most 132 characters" : undefined),
+  });
+  if (!reply?.trim()) return false;
+
+  const confirm = await vscode.window.showWarningMessage(
+    `Send the reply "${reply.trim()}" to ${inquiry.id} of job ${job.jobId}?`, { modal: true }, "Send Reply");
+  if (confirm !== "Send Reply") return false;
+
+  try {
+    await runCL(connection, buildReplyCommand(inquiry, reply.trim()));
+    vscode.window.showInformationMessage(`Job Debug: reply "${reply.trim()}" sent to ${inquiry.id} of ${job.jobId}.`);
+    return true;
+  } catch (e) {
+    vscode.window.showErrorMessage(`Job Debug: the reply was not sent. ${e instanceof Error ? e.message : String(e)}`);
+    return false;
+  }
+}

@@ -1,8 +1,8 @@
 {
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
-  "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list, over your Code for IBM i connection - no job number to paste, no launch.json.",
-  "version": "0.2.0",
+  "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
+  "version": "0.3.0-dev.0",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -38,7 +38,8 @@
     "rpg",
     "msgw",
     "job",
-    "code for ibm i"
+    "code for ibm i",
+    "wrkactjob"
   ],
   "extensionDependencies": [
     "halcyontechltd.code-for-ibmi"
@@ -63,10 +64,71 @@
         "command": "jobDebug.clearRecent",
         "title": "Clear Recently Debugged Jobs",
         "category": "Job Debug"
+      },
+      {
+        "command": "jobDebug.browser.refresh",
+        "title": "Refresh",
+        "category": "Job Browser",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "jobDebug.browser.addFilter",
+        "title": "New Filter...",
+        "category": "Job Browser",
+        "icon": "$(add)"
+      },
+      {
+        "command": "jobDebug.browser.editFilter",
+        "title": "Edit Filter...",
+        "category": "Job Browser",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "jobDebug.browser.deleteFilter",
+        "title": "Delete Filter",
+        "category": "Job Browser",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "jobDebug.browser.resetFilters",
+        "title": "Reset Filters to Defaults",
+        "category": "Job Browser"
+      },
+      {
+        "command": "jobDebug.browser.debug",
+        "title": "Debug",
+        "category": "Job Browser",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "jobDebug.browser.reply",
+        "title": "Reply to Message...",
+        "category": "Job Browser",
+        "icon": "$(reply)"
+      },
+      {
+        "command": "jobDebug.browser.copyJobId",
+        "title": "Copy Job ID",
+        "category": "Job Browser"
       }
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "jobDebug.browser.addFilter",
+          "when": "view == jobDebug.jobBrowser",
+          "group": "navigation@1"
+        },
+        {
+          "command": "jobDebug.browser.refresh",
+          "when": "view == jobDebug.jobBrowser",
+          "group": "navigation@2"
+        },
+        {
+          "command": "jobDebug.browser.resetFilters",
+          "when": "view == jobDebug.jobBrowser",
+          "group": "9_filters"
+        },
         {
           "command": "jobDebug.attach",
           "when": "view == ibmiDebugBrowser && code-for-ibmi:connected",
@@ -76,6 +138,70 @@
           "command": "jobDebug.attach",
           "when": "view == workbench.debug.callStackView && code-for-ibmi:connected",
           "group": "navigation@9"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "jobDebug.browser.editFilter",
+          "when": "false"
+        },
+        {
+          "command": "jobDebug.browser.deleteFilter",
+          "when": "false"
+        },
+        {
+          "command": "jobDebug.browser.debug",
+          "when": "false"
+        },
+        {
+          "command": "jobDebug.browser.reply",
+          "when": "false"
+        },
+        {
+          "command": "jobDebug.browser.copyJobId",
+          "when": "false"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "jobDebug.browser.editFilter",
+          "when": "view == jobDebug.jobBrowser && viewItem == filter",
+          "group": "inline@1"
+        },
+        {
+          "command": "jobDebug.browser.editFilter",
+          "when": "view == jobDebug.jobBrowser && viewItem == filter",
+          "group": "1_filter@1"
+        },
+        {
+          "command": "jobDebug.browser.deleteFilter",
+          "when": "view == jobDebug.jobBrowser && viewItem == filter",
+          "group": "1_filter@2"
+        },
+        {
+          "command": "jobDebug.browser.reply",
+          "when": "view == jobDebug.jobBrowser && viewItem == job_msgw_reply",
+          "group": "inline@1"
+        },
+        {
+          "command": "jobDebug.browser.debug",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
+          "group": "inline@2"
+        },
+        {
+          "command": "jobDebug.browser.debug",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
+          "group": "1_job@1"
+        },
+        {
+          "command": "jobDebug.browser.reply",
+          "when": "view == jobDebug.jobBrowser && viewItem == job_msgw_reply",
+          "group": "1_job@2"
+        },
+        {
+          "command": "jobDebug.browser.copyJobId",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
+          "group": "9_copy@1"
         }
       ]
     },
@@ -146,6 +272,16 @@
           "description": "Remember the password for the IBM i Debug Service in VS Code's secret storage (OS credential manager), per system and user. When off, it is asked once per VS Code session."
         }
       }
+    },
+    "views": {
+      "ibmi-explorer": [
+        {
+          "id": "jobDebug.jobBrowser",
+          "name": "Job Browser",
+          "when": "code-for-ibmi:connected",
+          "icon": "$(server-process)"
+        }
+      ]
     }
   },
   "scripts": {
