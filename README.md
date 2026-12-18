@@ -1,0 +1,49 @@
+# Job Debug for IBM i
+
+Attach the IBM i debugger to a job that is **already running** - for example a batch job stuck in **MSGW** - picked from a list, over your [Code for IBM i](https://marketplace.visualstudio.com/items?itemName=halcyontechltd.code-for-ibmi) connection.
+
+Code for IBM i can debug a program it starts (batch) or one that hits a service entry point. To look into a job that is already running you would otherwise write an `attach` configuration in `launch.json` with the job number, which changes every time the job starts. This extension does it for you:
+
+- **No job number to paste.** Pick the job from a list of active jobs.
+- **Jobs waiting for a reply first**, with the message each one waits on (e.g. `RNQ0102 Attempt to divide by zero`).
+- **Recently debugged jobs** are remembered by name and user, so the next time the job runs under a new number it is still at the top of the list.
+- **No `launch.json`.** Host, user, port and certificate settings come from the Code for IBM i connection.
+- **Password asked once.** Code for IBM i does not share its password with other extensions, so the IBM i Debug Service password is asked the first time and kept in VS Code's secret storage (OS credential manager).
+
+## Installation
+
+- **VS Code:** install from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=leszekczajka.ibmi-job-debug) (search for "Job Debug for IBM i" in the Extensions view).
+- **VSCodium and other VS Code-compatible editors:** install from [Open VSX](https://open-vsx.org/extension/leszekczajka/ibmi-job-debug).
+- **Offline:** download the `.vsix` file from [GitHub Releases](https://github.com/leszekczajka/ibmi-job-debug/releases), then Extensions → `...` → **Install from VSIX...**
+
+## Usage
+
+1. Connect to your IBM i in Code for IBM i and make sure the Debug Server and Debug Service are running (IBM i Debugger section).
+2. Run **Job Debug: Attach Debugger to Job...** from the Command Palette click **Attach Debugger to IBM i Job** in the Run section of the Run and Debug view (when the workspace has no `launch.json`), or click the icon on the **IBM i Debugger** section of the Run and Debug view (shown when you hover over the section; also on the Call Stack section during a debug session).
+3. Pick a job. You can filter by typing (name, user, number, status, program), or type a full job ID such as `282168/DV_PUB_SFT/PUB_STA`.
+
+The debugger stops the job where it is and shows the current line. For a job in MSGW you see the statement it stopped on and its variables before you answer the message.
+
+List buttons: refresh, only jobs in MSGW, and your jobs (plus every MSGW job) / all users.
+
+## Requirements
+
+- [Code for IBM i](https://marketplace.visualstudio.com/items?itemName=halcyontechltd.code-for-ibmi) and [IBM i Debug](https://marketplace.visualstudio.com/items?itemName=IBM.ibmidebug)
+- IBM i Debug Service PTFs, the Debug Server (`STRDBGSVR`) and the Debug Service running
+- Authority to debug the job: for a job of another user, `*SERVICE` special authority (or the `QIBM_SERVICE_JOB` function usage) and authority to that user profile
+
+## Settings
+
+| Setting | Default | |
+|---|---|---|
+| `jobDebug.showAllUsers` | `false` | Start the list with all users' jobs instead of yours plus MSGW |
+| `jobDebug.jobTypes` | `BCH, BCI, INT, PJ` | Job types listed |
+| `jobDebug.excludeJobNames` | Code for IBM i, SSH and debugger jobs | Job names never listed |
+| `jobDebug.recentCount` | `10` | Recently debugged jobs remembered per system and shown first (0 = off) |
+| `jobDebug.rememberPassword` | `true` | Keep the password in secret storage; when off it is asked once per session |
+
+Commands: **Forget Saved Password**, **Clear Recently Debugged Jobs**.
+
+## License
+
+MIT

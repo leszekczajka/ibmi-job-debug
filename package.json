@@ -1,0 +1,164 @@
+{
+  "name": "ibmi-job-debug",
+  "displayName": "Job Debug for IBM i",
+  "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list, over your Code for IBM i connection - no job number to paste, no launch.json.",
+  "version": "0.2.0",
+  "publisher": "leszekczajka",
+  "author": {
+    "name": "Leszek Czajka"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/leszekczajka/ibmi-job-debug.git"
+  },
+  "bugs": {
+    "url": "https://github.com/leszekczajka/ibmi-job-debug/issues"
+  },
+  "homepage": "https://github.com/leszekczajka/ibmi-job-debug#readme",
+  "icon": "images/icon.png",
+  "preview": true,
+  "pricing": "Free",
+  "galleryBanner": {
+    "color": "#104E68",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Debuggers"
+  ],
+  "keywords": [
+    "ibmi",
+    "ibm i",
+    "as400",
+    "iseries",
+    "debug",
+    "rpg",
+    "msgw",
+    "job",
+    "code for ibm i"
+  ],
+  "extensionDependencies": [
+    "halcyontechltd.code-for-ibmi"
+  ],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "jobDebug.attach",
+        "title": "Attach Debugger to Job...",
+        "category": "Job Debug",
+        "icon": "$(debug-alt)",
+        "enablement": "code-for-ibmi:connected"
+      },
+      {
+        "command": "jobDebug.forgetPassword",
+        "title": "Forget Saved Password",
+        "category": "Job Debug"
+      },
+      {
+        "command": "jobDebug.clearRecent",
+        "title": "Clear Recently Debugged Jobs",
+        "category": "Job Debug"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "jobDebug.attach",
+          "when": "view == ibmiDebugBrowser && code-for-ibmi:connected",
+          "group": "navigation@0"
+        },
+        {
+          "command": "jobDebug.attach",
+          "when": "view == workbench.debug.callStackView && code-for-ibmi:connected",
+          "group": "navigation@9"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "debug",
+        "contents": "Debug a running IBM i job (e.g. one waiting in MSGW):\n[Attach Debugger to IBM i Job](command:jobDebug.attach)",
+        "when": "code-for-ibmi:connected"
+      }
+    ],
+    "configuration": {
+      "title": "Job Debug for IBM i",
+      "properties": {
+        "jobDebug.showAllUsers": {
+          "type": "boolean",
+          "default": false,
+          "description": "Start the job list with the jobs of all users. When off, the list shows your own jobs (job user or current user) and every job waiting for a reply (MSGW). The list has a button to switch."
+        },
+        "jobDebug.jobTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "BCH",
+              "BCI",
+              "INT",
+              "PJ",
+              "ASJ",
+              "EVK",
+              "MRT",
+              "PDJ"
+            ]
+          },
+          "default": [
+            "BCH",
+            "BCI",
+            "INT",
+            "PJ"
+          ],
+          "description": "Job types listed (JOB_TYPE of QSYS2.ACTIVE_JOB_INFO): BCH batch, BCI batch immediate, INT interactive, PJ prestart (e.g. QZDASOINIT running SQL procedures)."
+        },
+        "jobDebug.excludeJobNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "QP0ZSPWT",
+            "QZSHSH",
+            "QZRCSRVS",
+            "QPWFSERVSO",
+            "QB5ROUTER",
+            "QB5PHSRV",
+            "QSQSRVR"
+          ],
+          "description": "Job names never listed: by default the jobs that Code for IBM i, the SSH connection and the debugger itself run."
+        },
+        "jobDebug.recentCount": {
+          "type": "integer",
+          "default": 10,
+          "minimum": 0,
+          "maximum": 50,
+          "description": "How many recently debugged jobs to remember per system (by job name and user) and show at the top of the list. 0 turns the section off."
+        },
+        "jobDebug.rememberPassword": {
+          "type": "boolean",
+          "default": true,
+          "description": "Remember the password for the IBM i Debug Service in VS Code's secret storage (OS credential manager), per system and user. When off, it is asked once per VS Code session."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --target=node18 --external:vscode --outfile=dist/extension.js --sourcemap",
+    "typecheck": "tsc --noEmit",
+    "test": "esbuild test/jobs.test.ts --bundle --platform=node --outfile=out/jobs.test.js --log-level=warning && node --test out/jobs.test.js",
+    "package": "npm run typecheck && npm test && npm run build && vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.90.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.0"
+  }
+}
