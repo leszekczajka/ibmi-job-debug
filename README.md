@@ -19,7 +19,12 @@ Code for IBM i can debug a program it starts (batch) or one that hits a service 
 ## Usage
 
 1. Connect to your IBM i in Code for IBM i and make sure the Debug Server and Debug Service are running (IBM i Debugger section).
-2. Run **Job Debug: Attach Debugger to Job...** from the Command Palette click **Attach Debugger to IBM i Job** in the Run section of the Run and Debug view (when the workspace has no `launch.json`), or click the icon on the **IBM i Debugger** section of the Run and Debug view (shown when you hover over the section; also on the Call Stack section during a debug session).
+2. Open the job list in any **one** of these ways:
+   - Command Palette: **Job Debug: Attach Debugger to Job...**
+   - Run and Debug view, Run section: the **Attach Debugger to IBM i Job** button (shown when the workspace has no `launch.json`)
+   - Run and Debug view, **IBM i Debugger** section: the bug icon in the section header (shown when the section is expanded and you hover over it; during a debug session also on the Call Stack section)
+
+   Or skip the list: in the [Job Browser](#job-browser), use **Debug** on a job.
 3. Pick a job. You can filter by typing (name, user, number, status, program), or type a full job ID such as `282168/DV_PUB_SFT/PUB_STA`.
 
 The debugger stops the job where it is and shows the current line. For a job in MSGW you see the statement it stopped on and its variables before you answer the message.
