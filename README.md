@@ -46,6 +46,7 @@ Filters are kept per system in VS Code, not on the IBM i.
 ## Requirements
 
 - [Code for IBM i](https://marketplace.visualstudio.com/items?itemName=halcyontechltd.code-for-ibmi) and [IBM i Debug](https://marketplace.visualstudio.com/items?itemName=IBM.ibmidebug)
+- IBM i 7.3 or later, with current PTFs
 - IBM i Debug Service PTFs, the Debug Server (`STRDBGSVR`) and the Debug Service running
 - Authority to debug the job: for a job of another user, `*SERVICE` special authority (or the `QIBM_SERVICE_JOB` function usage) and authority to that user profile
 - To answer a message from the Job Browser: authority to the QSYSOPR message queue
