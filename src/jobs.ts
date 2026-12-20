@@ -341,3 +341,9 @@ export function formatMessageHelp(help: string): string {
     .replace(/\s*&B\s*/g, "\n    ")
     .trim();
 }
+
+/** The replies a message lists at the end of its text, as in "Pointer or parameter error (C G D F)." */
+export function allowedReplies(text: string): string[] {
+  const m = /\(([A-Z0-9*]{1,4}(?:\s+[A-Z0-9*]{1,4})+)\)\s*\.?\s*$/i.exec(text.trim());
+  return m ? m[1].split(/\s+/) : [];
+}

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
 import {
-  ActiveJob, addRecent, buildFilterQuery, buildInquiryQueries, buildJobQuery, buildReplyCommand, bySubsystem,
+  ActiveJob, addRecent, allowedReplies, buildFilterQuery, buildInquiryQueries, buildJobQuery, buildReplyCommand, bySubsystem,
   criterionValues, formatMessageHelp, groupJobs, moveItem, parseJobId, rowToInquiry, rowToJob,
 } from "../src/jobs";
 
@@ -173,4 +173,11 @@ test("message help: format controls become line breaks", () => {
   const help = "&N Cause . . . . . :   RPG procedure X had an error. &P -- A basing pointer was not set. &N Recovery  . . . :   Check the job log. &N Possible choices for replying to message . . . : &B D -- Obtain RPG formatted dump. &B C -- Cancel.";
   assert.equal(formatMessageHelp(help),
     "Cause . . . . . :   RPG procedure X had an error.\n    -- A basing pointer was not set.\n\nRecovery  . . . :   Check the job log.\n\nPossible choices for replying to message . . . :\n    D -- Obtain RPG formatted dump.\n    C -- Cancel.");
+});
+
+test("allowed replies from the message text", () => {
+  assert.deepEqual(allowedReplies("Pointer or parameter error (C G D F)."), ["C", "G", "D", "F"]);
+  assert.deepEqual(allowedReplies("Error in program (R C)"), ["R", "C"]);
+  assert.deepEqual(allowedReplies("Wystąpił błąd w programie OUTATH01PG. Wciśnij R aby powtórzyć"), []);
+  assert.deepEqual(allowedReplies("Value (abc) is not valid."), []);
 });

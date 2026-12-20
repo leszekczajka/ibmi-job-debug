@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
 - Reply to Message shows the message help as the system formats it: paragraphs and indented lines instead of the raw `&N`, `&P` and `&B` codes
+- The reply box suggests the replies the message allows, as listed in its text (for example "Reply: C, G, D or F")
 
 ## 0.3.1
 

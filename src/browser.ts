@@ -4,7 +4,7 @@ import { JobDebugger } from "./debugger";
 import { fetchInquiry, inquirySummary } from "./inquiry";
 import {
   ActiveJob, DEFAULT_FILTERS, Inquiry, JobFilter,
-  buildFilterQuery, buildReplyCommand, bySubsystem, criterionValues, formatMessageHelp, moveItem, rowToJob,
+  allowedReplies, buildFilterQuery, buildReplyCommand, bySubsystem, criterionValues, formatMessageHelp, moveItem, rowToJob,
 } from "./jobs";
 
 export const VIEW_ID = "jobDebug.jobBrowser";
@@ -312,6 +312,12 @@ async function editFilter(current?: JobFilter): Promise<JobFilter | undefined> {
   return filter;
 }
 
+function replyPlaceholder(replies: string[]): string {
+  if (!replies.length) return "Type the reply";
+  if (replies.length === 1) return `Reply: ${replies[0]}`;
+  return `Reply: ${replies.slice(0, -1).join(", ")} or ${replies[replies.length - 1]}`;
+}
+
 /** Shows the message a job waits on and sends the reply the user types. Returns whether a reply was sent. */
 async function replyToJob(connection: C4iConnection, job: ActiveJob): Promise<boolean> {
   // Read it again: the job may have been answered since the list was loaded.
@@ -336,7 +342,7 @@ async function replyToJob(connection: C4iConnection, job: ActiveJob): Promise<bo
   const reply = await vscode.window.showInputBox({
     title: `Reply to ${inquiry.id} (${job.jobId})`,
     prompt: inquiry.text,
-    placeHolder: "e.g. C, G, D, F, R",
+    placeHolder: replyPlaceholder(allowedReplies(inquiry.text)),
     ignoreFocusOut: true,
     validateInput: v => (!v.trim() ? "Type a reply" : v.length > 132 ? "At most 132 characters" : undefined),
   });
