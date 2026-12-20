@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.3.1-dev.0",
+  "version": "0.3.1-dev.1",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -110,6 +110,18 @@
         "command": "jobDebug.browser.copyJobId",
         "title": "Copy Job ID",
         "category": "Job Browser"
+      },
+      {
+        "command": "jobDebug.browser.moveFilterUp",
+        "title": "Move Up",
+        "category": "Job Browser",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "jobDebug.browser.moveFilterDown",
+        "title": "Move Down",
+        "category": "Job Browser",
+        "icon": "$(arrow-down)"
       }
     ],
     "menus": {
@@ -160,6 +172,14 @@
         {
           "command": "jobDebug.browser.copyJobId",
           "when": "false"
+        },
+        {
+          "command": "jobDebug.browser.moveFilterUp",
+          "when": "false"
+        },
+        {
+          "command": "jobDebug.browser.moveFilterDown",
+          "when": "false"
         }
       ],
       "view/item/context": [
@@ -177,6 +197,16 @@
           "command": "jobDebug.browser.deleteFilter",
           "when": "view == jobDebug.jobBrowser && viewItem == filter",
           "group": "1_filter@2"
+        },
+        {
+          "command": "jobDebug.browser.moveFilterUp",
+          "when": "view == jobDebug.jobBrowser && viewItem == filter",
+          "group": "2_order@1"
+        },
+        {
+          "command": "jobDebug.browser.moveFilterDown",
+          "when": "view == jobDebug.jobBrowser && viewItem == filter",
+          "group": "2_order@2"
         },
         {
           "command": "jobDebug.browser.reply",

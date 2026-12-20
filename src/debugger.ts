@@ -31,10 +31,11 @@ export class JobDebugger {
     if (!(await requireDebugExtension())) return false;
     const engine = await checkDebugEngine(connection);
     if (engine === "cancel") return false;
+    const notRunning = engine === "running" ? undefined : engine.missing;
 
     const jobId = typeof target === "string" ? target : target.jobId;
     const title = typeof target === "string" ? jobId : `${target.name} (${target.user}) ${target.number}`;
-    const ok = await this.startSession(connection, jobId, title, engine === "running");
+    const ok = await this.startSession(connection, jobId, title, notRunning);
     if (ok) {
       const recent = typeof target === "string" ? jobFromId(target) : target;
       if (recent) {
@@ -46,10 +47,10 @@ export class JobDebugger {
   }
 
   /**
-   * @param engineRunning false when the Debug Server or Service was found not running and the user chose
-   * to attach anyway: a failure is then not offered as a password problem.
+   * @param notRunning what was found not running ("Debug Service", ...) when the user chose to attach anyway:
+   * a failure is then not offered as a password problem.
    */
-  private async startSession(connection: C4iConnection, jobId: string, title: string, engineRunning: boolean): Promise<boolean> {
+  private async startSession(connection: C4iConnection, jobId: string, title: string, notRunning?: string): Promise<boolean> {
     const host = connection.currentHost;
     const user = connection.currentUser.toUpperCase();
     const settings = debugSettings(connection);
@@ -73,9 +74,9 @@ export class JobDebugger {
       if (attempt > 0) return false;
 
       // The debugger shows its own error. When the debug engine is not running, the password is not the cause.
-      if (!engineRunning) {
+      if (notRunning) {
         vscode.window.showWarningMessage(
-          `Job Debug: the debug session for ${jobId} did not start: the IBM i Debug Server or Debug Service is not running on ${host}.`);
+          `Job Debug: the debug session for ${jobId} did not start: the IBM i ${notRunning} ${notRunning.includes(" and ") ? "are" : "is"} not running on ${host}.`);
         return false;
       }
       // Otherwise a wrong saved password is the case we can fix here.
@@ -105,8 +106,8 @@ async function requireDebugExtension(): Promise<boolean> {
   return false;
 }
 
-/** "running" (or could not be checked), "notRunning" when the user attaches anyway, "cancel". */
-async function checkDebugEngine(connection: C4iConnection): Promise<"running" | "notRunning" | "cancel"> {
+/** "running" (or could not be checked), what is missing when the user attaches anyway, or "cancel". */
+async function checkDebugEngine(connection: C4iConnection): Promise<"running" | "cancel" | { missing: string }> {
   const status = await debugEngineStatus(connection);
   if (!status || (status.server && status.service)) return "running";
   const both = !status.server && !status.service;
@@ -116,5 +117,5 @@ async function checkDebugEngine(connection: C4iConnection): Promise<"running" | 
     `Start ${both ? "them" : "it"} in the IBM i Debugger section of the Run and Debug view. ` +
     `Attach anyway only if that section shows ${both ? "them" : "it"} as running.`,
     "Attach Anyway");
-  return choice === "Attach Anyway" ? "notRunning" : "cancel";
+  return choice === "Attach Anyway" ? { missing } : "cancel";
 }

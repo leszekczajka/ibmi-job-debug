@@ -4,11 +4,12 @@ import { JobDebugger } from "./debugger";
 import { fetchInquiry, inquirySummary } from "./inquiry";
 import {
   ActiveJob, DEFAULT_FILTERS, Inquiry, JobFilter,
-  buildFilterQuery, buildReplyCommand, bySubsystem, criterionValues, rowToJob,
+  buildFilterQuery, buildReplyCommand, bySubsystem, criterionValues, moveItem, rowToJob,
 } from "./jobs";
 
 export const VIEW_ID = "jobDebug.jobBrowser";
 const FILTERS_KEY = "jobDebug.filters:";
+const FILTER_MIME = "application/vnd.code.tree.jobdebug.jobbrowser.filter";
 const MAX_INQUIRIES = 25;
 
 interface FilterNode { kind: "filter"; index: number; filter: JobFilter }
@@ -152,6 +153,16 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
   }
 }
 
+/** The filter a node belongs to (a filter, or the filter above a subsystem or job). */
+function targetIndex(node: Node): number | undefined {
+  switch (node.kind) {
+    case "filter": return node.index;
+    case "subsystem":
+    case "job": return node.filterIndex;
+    default: return undefined;
+  }
+}
+
 function describeFilter(filter: JobFilter): string {
   const parts: string[] = [];
   if (criterionValues(filter.subsystem)) parts.push(`sbs ${filter.subsystem}`);
@@ -179,7 +190,37 @@ function jobTooltip(job: ActiveJob, inquiry: Inquiry | undefined): vscode.Markdo
 
 export function registerJobBrowser(context: vscode.ExtensionContext, jobDebugger: JobDebugger) {
   const browser = new JobBrowser(context);
-  const view = vscode.window.createTreeView(VIEW_ID, { treeDataProvider: browser, showCollapseAll: true });
+  // Filters can be reordered by dragging one onto another (it goes before it) or onto empty space (it goes last).
+  const dragAndDropController: vscode.TreeDragAndDropController<Node> = {
+    dragMimeTypes: [FILTER_MIME],
+    dropMimeTypes: [FILTER_MIME],
+    handleDrag(source, data) {
+      const filter = source.find((n): n is FilterNode => n.kind === "filter");
+      if (filter) data.set(FILTER_MIME, new vscode.DataTransferItem(String(filter.index)));
+    },
+    async handleDrop(target, data) {
+      const item = data.get(FILTER_MIME);
+      if (!item) return;
+      const from = Number(await item.asString());
+      if (!Number.isInteger(from)) return;
+      await withConnection(async connection => {
+        const filters = browser.getFilters(connection);
+        let to = target ? targetIndex(target) : filters.length - 1;
+        if (to === undefined) return;
+        if (target && from < to) to -= 1; // the dragged filter goes before the target
+        if (to !== from) await browser.setFilters(connection, moveItem(filters, from, to));
+      });
+    },
+  };
+  const view = vscode.window.createTreeView(VIEW_ID, { treeDataProvider: browser, showCollapseAll: true, dragAndDropController });
+
+  const move = (delta: number) => (node?: FilterNode) => withConnection(async connection => {
+    if (node?.kind !== "filter") return;
+    const filters = browser.getFilters(connection);
+    const to = node.index + delta;
+    if (to < 0 || to >= filters.length) return;
+    await browser.setFilters(connection, moveItem(filters, node.index, to));
+  });
 
   const withConnection = async (run: (connection: C4iConnection) => Promise<unknown>) => {
     const connection = await getConnection();
@@ -215,6 +256,9 @@ export function registerJobBrowser(context: vscode.ExtensionContext, jobDebugger
       if (ok !== "Delete") return;
       await browser.setFilters(connection, browser.getFilters(connection).filter((_, i) => i !== node.index));
     })),
+
+    vscode.commands.registerCommand("jobDebug.browser.moveFilterUp", move(-1)),
+    vscode.commands.registerCommand("jobDebug.browser.moveFilterDown", move(1)),
 
     vscode.commands.registerCommand("jobDebug.browser.resetFilters", () => withConnection(async connection => {
       const ok = await vscode.window.showWarningMessage(

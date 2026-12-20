@@ -2,7 +2,7 @@ import { test } from "node:test";
 import * as assert from "node:assert/strict";
 import {
   ActiveJob, addRecent, buildFilterQuery, buildInquiryQueries, buildJobQuery, buildReplyCommand, bySubsystem,
-  criterionValues, groupJobs, parseJobId, rowToInquiry, rowToJob,
+  criterionValues, groupJobs, moveItem, parseJobId, rowToInquiry, rowToJob,
 } from "../src/jobs";
 
 const job = (id: string, status = "DEQW", currentUser?: string): ActiveJob => {
@@ -160,4 +160,11 @@ test("reply command: QSYSOPR only, quotes doubled", () => {
   assert.throws(() => buildReplyCommand(fromLog, "C"));
   const badKey = rowToInquiry({ SOURCE: "QSYSOPR", MESSAGE_KEY: "XYZ" });
   assert.throws(() => buildReplyCommand(badKey, "C"));
+});
+
+test("move item", () => {
+  assert.deepEqual(moveItem(["a", "b", "c", "d"], 3, 1), ["a", "d", "b", "c"]);
+  assert.deepEqual(moveItem(["a", "b", "c", "d"], 0, 2), ["b", "c", "a", "d"]);
+  assert.deepEqual(moveItem(["a", "b", "c"], 1, 99), ["a", "c", "b"]);
+  assert.deepEqual(moveItem(["a", "b", "c"], 5, 0), ["a", "b", "c"]);
 });

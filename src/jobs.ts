@@ -320,3 +320,12 @@ export function buildReplyCommand(inquiry: Inquiry, reply: string): string {
   const rpy = reply.replace(/'/g, "''");
   return `SNDRPY MSGKEY(X'${inquiry.key}') MSGQ(QSYS/QSYSOPR) RPY('${rpy}') RMV(*NO)`;
 }
+
+/** Moves the item at index `from` so that it ends up at index `to` (clamped); returns a new array. */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  if (from < 0 || from >= list.length) return [...list];
+  const result = [...list];
+  const [item] = result.splice(from, 1);
+  result.splice(Math.max(0, Math.min(to, result.length)), 0, item);
+  return result;
+}
