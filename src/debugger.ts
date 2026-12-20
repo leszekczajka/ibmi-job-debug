@@ -29,11 +29,12 @@ export class JobDebugger {
   /** Attaches to a listed job or to a typed job ID. Returns whether the debug session started. */
   async attach(connection: C4iConnection, target: ActiveJob | string): Promise<boolean> {
     if (!(await requireDebugExtension())) return false;
-    if (!(await checkDebugEngine(connection))) return false;
+    const engine = await checkDebugEngine(connection);
+    if (engine === "cancel") return false;
 
     const jobId = typeof target === "string" ? target : target.jobId;
     const title = typeof target === "string" ? jobId : `${target.name} (${target.user}) ${target.number}`;
-    const ok = await this.startSession(connection, jobId, title);
+    const ok = await this.startSession(connection, jobId, title, engine === "running");
     if (ok) {
       const recent = typeof target === "string" ? jobFromId(target) : target;
       if (recent) {
@@ -44,7 +45,11 @@ export class JobDebugger {
     return ok;
   }
 
-  private async startSession(connection: C4iConnection, jobId: string, title: string): Promise<boolean> {
+  /**
+   * @param engineRunning false when the Debug Server or Service was found not running and the user chose
+   * to attach anyway: a failure is then not offered as a password problem.
+   */
+  private async startSession(connection: C4iConnection, jobId: string, title: string, engineRunning: boolean): Promise<boolean> {
     const host = connection.currentHost;
     const user = connection.currentUser.toUpperCase();
     const settings = debugSettings(connection);
@@ -67,9 +72,16 @@ export class JobDebugger {
       if (await vscode.debug.startDebugging(undefined, config)) return true;
       if (attempt > 0) return false;
 
-      // The debugger shows its own error; a wrong saved password is the case we can fix here.
+      // The debugger shows its own error. When the debug engine is not running, the password is not the cause.
+      if (!engineRunning) {
+        vscode.window.showWarningMessage(
+          `Job Debug: the debug session for ${jobId} did not start: the IBM i Debug Server or Debug Service is not running on ${host}.`);
+        return false;
+      }
+      // Otherwise a wrong saved password is the case we can fix here.
       const choice = await vscode.window.showWarningMessage(
-        `Job Debug: the debug session for ${jobId} did not start.`, "Enter Password Again");
+        `Job Debug: the debug session for ${jobId} did not start. If the debugger reported a sign-on error, enter the password again.`,
+        "Enter Password Again");
       if (choice !== "Enter Password Again") return false;
       await this.passwords.forget(host, user);
       password = await this.passwords.ask(host, user, true);
@@ -93,14 +105,16 @@ async function requireDebugExtension(): Promise<boolean> {
   return false;
 }
 
-async function checkDebugEngine(connection: C4iConnection): Promise<boolean> {
+/** "running" (or could not be checked), "notRunning" when the user attaches anyway, "cancel". */
+async function checkDebugEngine(connection: C4iConnection): Promise<"running" | "notRunning" | "cancel"> {
   const status = await debugEngineStatus(connection);
-  if (!status || (status.server && status.service)) return true;
+  if (!status || (status.server && status.service)) return "running";
   const both = !status.server && !status.service;
   const missing = both ? "Debug Server and Debug Service" : !status.server ? "Debug Server" : "Debug Service";
   const choice = await vscode.window.showWarningMessage(
     `The IBM i ${missing} ${both ? "are" : "is"} not running on ${connection.currentHost}. ` +
-    `Start ${both ? "them" : "it"} in the IBM i Debugger section of the Run and Debug view.`,
+    `Start ${both ? "them" : "it"} in the IBM i Debugger section of the Run and Debug view. ` +
+    `Attach anyway only if that section shows ${both ? "them" : "it"} as running.`,
     "Attach Anyway");
-  return choice === "Attach Anyway";
+  return choice === "Attach Anyway" ? "notRunning" : "cancel";
 }

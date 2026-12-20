@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- When the Debug Server or Debug Service was found not running and you attach anyway, a failed attach no longer suggests entering the password again; it says the debug engine is not running
+- The "not running" warning says when attaching anyway makes sense
+
 ## 0.3.0
 
 - New **Job Browser** view in the IBM i side bar: active jobs by filter and subsystem. Default filters "Waiting for a reply (MSGW)" and "My jobs"; add, edit and delete your own (subsystems, users with `*CURRENT`, job names, statuses; `*` as a wildcard)
