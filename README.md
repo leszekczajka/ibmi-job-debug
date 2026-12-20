@@ -35,7 +35,7 @@ List buttons: refresh, only jobs in MSGW, and your jobs (plus every MSGW job) / 
 
 A **Job Browser** view in the IBM i side bar (with Object Browser) lists active jobs by **filter** and, under each filter, by **subsystem**.
 
-- Two filters to start with: **Waiting for a reply (MSGW)** and **My jobs**. Add your own with **+**: a name and, each as a comma-separated list with `*` as a wildcard, subsystems, job users (`*CURRENT` = you), job names and statuses. Edit, delete or move a filter up or down from its context menu, or drag it to a new place
+- Two filters to start with: **Waiting for a reply (MSGW)** and **My jobs**. Add your own with **+**: a name and, each as a comma-separated list with `*` as a wildcard, subsystems, job users (`*CURRENT` = you), job names and statuses. Move a filter with its **Move Down** / **Move Up** buttons or by dragging it; edit or delete it from its context menu
 - Jobs in MSGW have a warning icon, the message ID next to them and the message in the tooltip
 - **Debug** (bug icon) attaches the debugger to the job, the same way as the command
 - **Reply to Message...** (reply icon, jobs in MSGW whose message is in QSYSOPR): shows the message with its help text, asks for the reply, asks you to confirm and sends it (`SNDRPY`)

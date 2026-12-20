@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Job Browser filters can be reordered: **Move Up** / **Move Down** in a filter's context menu, or drag a filter onto another one (it goes before it) or onto empty space (it goes last)
+- Job Browser filters can be reordered: **Move Down** / **Move Up** buttons on a filter (also in its context menu), or drag a filter onto another one (it goes before it) or onto empty space (it goes last)
 - When the Debug Server or Debug Service was found not running and you attach anyway, a failed attach no longer suggests entering the password again; it says which of them is not running
 - The "not running" warning says when attaching anyway makes sense
 
