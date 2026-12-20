@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0
+
 - New **Job Browser** view in the IBM i side bar: active jobs by filter and subsystem. Default filters "Waiting for a reply (MSGW)" and "My jobs"; add, edit and delete your own (subsystems, users with `*CURRENT`, job names, statuses; `*` as a wildcard)
 - Jobs in MSGW show the message they wait on (ID in the list, text in the tooltip)
 - Job actions: **Debug** (attach the debugger), **Reply to Message...** for messages in QSYSOPR (shows the message and its help, asks for the reply and a confirmation, sends it with `SNDRPY`), **Copy Job ID**
