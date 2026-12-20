@@ -2,7 +2,7 @@ import { test } from "node:test";
 import * as assert from "node:assert/strict";
 import {
   ActiveJob, addRecent, buildFilterQuery, buildInquiryQueries, buildJobQuery, buildReplyCommand, bySubsystem,
-  criterionValues, groupJobs, moveItem, parseJobId, rowToInquiry, rowToJob,
+  criterionValues, formatMessageHelp, groupJobs, moveItem, parseJobId, rowToInquiry, rowToJob,
 } from "../src/jobs";
 
 const job = (id: string, status = "DEQW", currentUser?: string): ActiveJob => {
@@ -167,4 +167,10 @@ test("move item", () => {
   assert.deepEqual(moveItem(["a", "b", "c", "d"], 0, 2), ["b", "c", "a", "d"]);
   assert.deepEqual(moveItem(["a", "b", "c"], 1, 99), ["a", "c", "b"]);
   assert.deepEqual(moveItem(["a", "b", "c"], 5, 0), ["a", "b", "c"]);
+});
+
+test("message help: format controls become line breaks", () => {
+  const help = "&N Cause . . . . . :   RPG procedure X had an error. &P -- A basing pointer was not set. &N Recovery  . . . :   Check the job log. &N Possible choices for replying to message . . . : &B D -- Obtain RPG formatted dump. &B C -- Cancel.";
+  assert.equal(formatMessageHelp(help),
+    "Cause . . . . . :   RPG procedure X had an error.\n    -- A basing pointer was not set.\n\nRecovery  . . . :   Check the job log.\n\nPossible choices for replying to message . . . :\n    D -- Obtain RPG formatted dump.\n    C -- Cancel.");
 });

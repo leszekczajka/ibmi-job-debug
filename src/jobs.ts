@@ -329,3 +329,15 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   result.splice(Math.max(0, Math.min(to, result.length)), 0, item);
   return result;
 }
+
+/**
+ * Second-level message text with its IBM i format controls turned into line breaks:
+ * &N starts a new paragraph, &P and &B start an indented line (as DSPMSGD shows them).
+ */
+export function formatMessageHelp(help: string): string {
+  return help
+    .replace(/\s*&N\s*/g, "\n\n")
+    .replace(/\s*&P\s*/g, "\n    ")
+    .replace(/\s*&B\s*/g, "\n    ")
+    .trim();
+}

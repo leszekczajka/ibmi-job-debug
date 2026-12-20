@@ -4,7 +4,7 @@ import { JobDebugger } from "./debugger";
 import { fetchInquiry, inquirySummary } from "./inquiry";
 import {
   ActiveJob, DEFAULT_FILTERS, Inquiry, JobFilter,
-  buildFilterQuery, buildReplyCommand, bySubsystem, criterionValues, moveItem, rowToJob,
+  buildFilterQuery, buildReplyCommand, bySubsystem, criterionValues, formatMessageHelp, moveItem, rowToJob,
 } from "./jobs";
 
 export const VIEW_ID = "jobDebug.jobBrowser";
@@ -329,7 +329,7 @@ async function replyToJob(connection: C4iConnection, job: ActiveJob): Promise<bo
 
   const open = await vscode.window.showWarningMessage(
     `${job.jobId} is waiting for a reply to ${inquirySummary(inquiry)}`,
-    { modal: true, detail: inquiry.help || undefined },
+    { modal: true, detail: inquiry.help ? formatMessageHelp(inquiry.help) : undefined },
     "Reply...");
   if (open !== "Reply...") return false;
 

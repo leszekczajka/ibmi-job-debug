@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reply to Message shows the message help as the system formats it: paragraphs and indented lines instead of the raw `&N`, `&P` and `&B` codes
+
 ## 0.3.1
 
 - Job Browser filters can be reordered: **Move Down** / **Move Up** buttons on a filter (also in its context menu), or drag a filter onto another one (it goes before it) or onto empty space (it goes last)
