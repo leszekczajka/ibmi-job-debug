@@ -8,7 +8,7 @@ Code for IBM i can debug a program it starts (batch) or one that hits a service 
 - **Jobs waiting for a reply first**, with the message each one waits on (e.g. `RNQ0102 Attempt to divide by zero`).
 - **Recently debugged jobs** are remembered by name and user, so the next time the job runs under a new number it is still at the top of the list.
 - **No `launch.json`.** Host, user, port and certificate settings come from the Code for IBM i connection.
-- **Password asked once.** Code for IBM i does not share its password with other extensions, so the IBM i Debug Service password is asked the first time and kept in VS Code's secret storage (OS credential manager).
+- **No separate password.** The debugger uses the Code for IBM i connection password: Code for IBM i asks you once per connection to allow Job Debug to use it. If you deny it, the password is asked once and kept in VS Code's secret storage (OS credential manager).
 
 ## Installation
 
@@ -59,7 +59,7 @@ Filters are kept per system in VS Code, not on the IBM i.
 | `jobDebug.jobTypes` | `BCH, BCI, INT, PJ` | Job types listed |
 | `jobDebug.excludeJobNames` | Code for IBM i, SSH and debugger jobs | Job names never listed |
 | `jobDebug.recentCount` | `10` | Recently debugged jobs remembered per system and shown first (0 = off) |
-| `jobDebug.rememberPassword` | `true` | Keep the password in secret storage; when off it is asked once per session |
+| `jobDebug.rememberPassword` | `true` | When access to the connection password is denied: keep the typed password in secret storage; when off it is asked once per session |
 
 Commands: **Forget Saved Password**, **Clear Recently Debugged Jobs**.
 

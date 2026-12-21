@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.3.2",
+  "version": "0.3.3-dev.0",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -309,7 +309,7 @@
         "jobDebug.rememberPassword": {
           "type": "boolean",
           "default": true,
-          "description": "Remember the password for the IBM i Debug Service in VS Code's secret storage (OS credential manager), per system and user. When off, it is asked once per VS Code session."
+          "description": "The IBM i Debug Service password is normally the Code for IBM i connection password, used with your permission (Code for IBM i asks once per connection). When that is denied: remember the password you type in VS Code's secret storage (OS credential manager), per system and user. When off, it is asked once per VS Code session."
         }
       }
     },

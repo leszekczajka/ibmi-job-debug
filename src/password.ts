@@ -3,13 +3,18 @@ import * as vscode from "vscode";
 const SECRET_PREFIX = "jobDebug.password:";
 
 /**
- * Password for the IBM i Debug Service. Code for IBM i does not share the connection password
- * with other extensions, so it is asked once and kept in VS Code's SecretStorage
- * (OS credential manager), never in settings or on the IBM i.
+ * Password for the IBM i Debug Service.
+ *
+ * First choice: the Code for IBM i connection password, through its `code-for-ibmi.getPassword`
+ * command. Code for IBM i asks the user once per connection to allow this extension access.
+ * Fallback (access denied, or a Code for IBM i without that command): our own copy, asked once and
+ * kept in VS Code's SecretStorage (OS credential manager), never in settings or on the IBM i.
  */
 export class PasswordStore {
   /** Passwords used in this VS Code session (also when remembering is off). */
   private readonly session = new Map<string, string>();
+  /** Hosts where Code for IBM i did not give the password in this session: not asked again. */
+  private readonly noConnectionPassword = new Set<string>();
 
   constructor(private readonly context: vscode.ExtensionContext) {}
 
@@ -19,6 +24,27 @@ export class PasswordStore {
 
   private remember(): boolean {
     return vscode.workspace.getConfiguration("jobDebug").get<boolean>("rememberPassword", true);
+  }
+
+  /**
+   * The Code for IBM i connection password, if the user allows this extension to use it.
+   * Undefined when it is denied or not available; then the stored or asked password is used.
+   */
+  async fromConnection(host: string, user: string): Promise<string | undefined> {
+    const key = this.key(host, user);
+    if (this.noConnectionPassword.has(key)) return undefined;
+    try {
+      const password = await vscode.commands.executeCommand<string | undefined>(
+        "code-for-ibmi.getPassword",
+        this.context.extension.id,
+        `Password for user profile ${user.toUpperCase()} is needed to attach the IBM i debugger to a running job.`,
+      );
+      if (typeof password === "string" && password) return password;
+    } catch {
+      // Denied too often, not connected, or a Code for IBM i without this command.
+    }
+    this.noConnectionPassword.add(key);
+    return undefined;
   }
 
   async get(host: string, user: string): Promise<string | undefined> {

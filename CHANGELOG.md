@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The debugger uses the Code for IBM i connection password (`code-for-ibmi.getPassword`): Code for IBM i asks once per connection to allow Job Debug access, and no separate password is needed. If access is denied, the password is asked and kept in VS Code's secret storage as before
+
 ## 0.3.2
 
 - Reply to Message shows the message help as the system formats it: paragraphs and indented lines instead of the raw `&N`, `&P` and `&B` codes

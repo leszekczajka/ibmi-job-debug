@@ -55,7 +55,9 @@ export class JobDebugger {
     const user = connection.currentUser.toUpperCase();
     const settings = debugSettings(connection);
 
-    let password = await this.passwords.get(host, user) ?? await this.passwords.ask(host, user);
+    // The Code for IBM i connection password first; our own stored copy only when that is not given.
+    const connectionPassword = await this.passwords.fromConnection(host, user);
+    let password = connectionPassword ?? await this.passwords.get(host, user) ?? await this.passwords.ask(host, user);
     for (let attempt = 0; password; attempt++) {
       const config: vscode.DebugConfiguration = {
         type: "IBMiDebug",
@@ -79,6 +81,8 @@ export class JobDebugger {
           `Job Debug: the debug session for ${jobId} did not start: the IBM i ${notRunning} ${notRunning.includes(" and ") ? "are" : "is"} not running on ${host}.`);
         return false;
       }
+      // The connection password is the one Code for IBM i signs on with: not the cause.
+      if (password === connectionPassword) return false;
       // Otherwise a wrong saved password is the case we can fix here.
       const choice = await vscode.window.showWarningMessage(
         `Job Debug: the debug session for ${jobId} did not start. If the debugger reported a sign-on error, enter the password again.`,
