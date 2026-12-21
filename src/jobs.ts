@@ -356,3 +356,10 @@ export function normalizeReply(reply: string, allowed: string[]): string {
   const typed = reply.trim();
   return allowed.find(a => a.toUpperCase() === typed.toUpperCase()) ?? typed;
 }
+
+/** HLDJOB or RLSJOB for a job, given as number/user/name. */
+export function buildJobControlCommand(command: "HLDJOB" | "RLSJOB", jobId: string): string {
+  const id = parseJobId(jobId);
+  if (!id) throw new Error(`Not a job ID: ${jobId}`);
+  return `${command} JOB(${id})`;
+}

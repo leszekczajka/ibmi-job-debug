@@ -4,7 +4,7 @@ import { JobDebugger } from "./debugger";
 import { fetchInquiry, inquirySummary } from "./inquiry";
 import {
   ActiveJob, DEFAULT_FILTERS, Inquiry, JobFilter,
-  allowedReplies, buildFilterQuery, normalizeReply, buildReplyCommand, bySubsystem, criterionValues, formatMessageHelp, moveItem, rowToJob,
+  allowedReplies, buildFilterQuery, buildJobControlCommand, normalizeReply, buildReplyCommand, bySubsystem, criterionValues, formatMessageHelp, moveItem, rowToJob,
 } from "./jobs";
 
 export const VIEW_ID = "jobDebug.jobBrowser";
@@ -138,9 +138,11 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
         item.description = `${job.user}  ${job.number}  ${job.status}` + (inquiry ? `  ${inquiry.id}` : "");
         item.iconPath = job.status === "MSGW"
           ? new vscode.ThemeIcon("warning", new vscode.ThemeColor("list.warningForeground"))
+          : job.status === "HLD" ? new vscode.ThemeIcon("debug-pause")
           : new vscode.ThemeIcon(job.type === "INT" ? "terminal" : "server-process");
         item.tooltip = jobTooltip(job, inquiry);
-        item.contextValue = job.status === "MSGW" ? (inquiry?.source === "QSYSOPR" ? "job_msgw_reply" : "job_msgw") : "job";
+        item.contextValue = job.status === "MSGW" ? (inquiry?.source === "QSYSOPR" ? "job_msgw_reply" : "job_msgw")
+          : job.status === "HLD" ? "job_held" : "job";
         return item;
       }
       case "message": {
@@ -275,6 +277,14 @@ export function registerJobBrowser(context: vscode.ExtensionContext, jobDebugger
       if (await replyToJob(connection, node.job)) browser.refresh();
     })),
 
+    vscode.commands.registerCommand("jobDebug.browser.hold", (node?: JobNode) => withConnection(async connection => {
+      if (node?.kind === "job" && await controlJob(connection, node.job, "HLDJOB")) browser.refresh();
+    })),
+
+    vscode.commands.registerCommand("jobDebug.browser.release", (node?: JobNode) => withConnection(async connection => {
+      if (node?.kind === "job" && await controlJob(connection, node.job, "RLSJOB")) browser.refresh();
+    })),
+
     vscode.commands.registerCommand("jobDebug.browser.copyJobId", async (node?: JobNode) => {
       if (node?.kind === "job") await vscode.env.clipboard.writeText(node.job.jobId);
     }),
@@ -360,6 +370,25 @@ async function replyToJob(connection: C4iConnection, job: ActiveJob): Promise<bo
     return true;
   } catch (e) {
     vscode.window.showErrorMessage(`Job Debug: the reply was not sent. ${e instanceof Error ? e.message : String(e)}`);
+    return false;
+  }
+}
+
+/** Holds or releases a job after a confirmation. Returns whether the command ran. */
+async function controlJob(connection: C4iConnection, job: ActiveJob, command: "HLDJOB" | "RLSJOB"): Promise<boolean> {
+  const hold = command === "HLDJOB";
+  const action = hold ? "Hold" : "Release";
+  const confirm = await vscode.window.showWarningMessage(
+    `${action} job ${job.jobId}?`,
+    { modal: true, detail: hold ? "The job stops running until it is released." : "The job continues running." },
+    `${action} Job`);
+  if (confirm !== `${action} Job`) return false;
+  try {
+    await runCL(connection, buildJobControlCommand(command, job.jobId));
+    vscode.window.showInformationMessage(`Job Debug: job ${job.jobId} ${hold ? "held" : "released"}.`);
+    return true;
+  } catch (e) {
+    vscode.window.showErrorMessage(`Job Debug: ${command} failed. ${e instanceof Error ? e.message : String(e)}`);
     return false;
   }
 }

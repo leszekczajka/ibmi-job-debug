@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Job Browser: **Hold Job** and **Release Job** in a job's context menu (`HLDJOB` / `RLSJOB`, after a confirmation); held jobs (HLD) have a pause icon
+
 ## 0.3.3
 
 - The debugger uses the Code for IBM i connection password (`code-for-ibmi.getPassword`): Code for IBM i asks once per connection to allow Job Debug access, and no separate password is needed. If access is denied, the password is asked and kept in VS Code's secret storage as before

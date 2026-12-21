@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
 import {
-  ActiveJob, addRecent, allowedReplies, buildFilterQuery, buildInquiryQueries, buildJobQuery, buildReplyCommand, bySubsystem,
+  ActiveJob, addRecent, allowedReplies, buildJobControlCommand, buildFilterQuery, buildInquiryQueries, buildJobQuery, buildReplyCommand, bySubsystem,
   criterionValues, formatMessageHelp, groupJobs, moveItem, normalizeReply, parseJobId, rowToInquiry, rowToJob,
 } from "../src/jobs";
 
@@ -186,4 +186,10 @@ test("reply: a listed reply in another case becomes the listed one", () => {
   assert.equal(normalizeReply(" c ", ["C", "G", "D", "F"]), "C");
   assert.equal(normalizeReply("R", ["C", "G", "D", "F"]), "R");
   assert.equal(normalizeReply("Tak, kontynuuj", []), "Tak, kontynuuj");
+});
+
+test("hold and release commands", () => {
+  assert.equal(buildJobControlCommand("HLDJOB", "282168/dv_pub_sft/pub_sta"), "HLDJOB JOB(282168/DV_PUB_SFT/PUB_STA)");
+  assert.equal(buildJobControlCommand("RLSJOB", "282168/DV_PUB_SFT/PUB_STA"), "RLSJOB JOB(282168/DV_PUB_SFT/PUB_STA)");
+  assert.throws(() => buildJobControlCommand("HLDJOB", "PUB_STA; DLTLIB X"));
 });

@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.3.3",
+  "version": "0.3.4-dev.0",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -122,6 +122,18 @@
         "title": "Move Down",
         "category": "Job Browser",
         "icon": "$(arrow-down)"
+      },
+      {
+        "command": "jobDebug.browser.hold",
+        "title": "Hold Job",
+        "category": "Job Browser",
+        "icon": "$(debug-pause)"
+      },
+      {
+        "command": "jobDebug.browser.release",
+        "title": "Release Job",
+        "category": "Job Browser",
+        "icon": "$(debug-continue)"
       }
     ],
     "menus": {
@@ -180,6 +192,14 @@
         {
           "command": "jobDebug.browser.moveFilterDown",
           "when": "false"
+        },
+        {
+          "command": "jobDebug.browser.hold",
+          "when": "false"
+        },
+        {
+          "command": "jobDebug.browser.release",
+          "when": "false"
         }
       ],
       "view/item/context": [
@@ -237,6 +257,16 @@
           "command": "jobDebug.browser.reply",
           "when": "view == jobDebug.jobBrowser && viewItem == job_msgw_reply",
           "group": "1_job@2"
+        },
+        {
+          "command": "jobDebug.browser.hold",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/ && viewItem != job_held",
+          "group": "2_control@1"
+        },
+        {
+          "command": "jobDebug.browser.release",
+          "when": "view == jobDebug.jobBrowser && viewItem == job_held",
+          "group": "2_control@2"
         },
         {
           "command": "jobDebug.browser.copyJobId",
