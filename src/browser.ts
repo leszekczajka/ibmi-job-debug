@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { C4iConnection, getConnection, runCL } from "./c4i";
 import { JobDebugger } from "./debugger";
 import { fetchInquiry, inquirySummary } from "./inquiry";
+import { DebugSessions } from "./sessions";
 import {
   ActiveJob, DEFAULT_FILTERS, Inquiry, JobFilter,
   allowedReplies, buildFilterQuery, buildJobControlCommand, normalizeReply, buildReplyCommand, bySubsystem, criterionValues, formatMessageHelp, moveItem, rowToJob,
@@ -31,10 +32,15 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
   /** Jobs per filter index, loaded when the filter is expanded; cleared on refresh. */
   private readonly results = new Map<number, Promise<FilterResult>>();
 
-  constructor(private readonly context: vscode.ExtensionContext) {}
+  constructor(private readonly context: vscode.ExtensionContext, private readonly sessions: DebugSessions) {}
 
   refresh() {
     this.results.clear();
+    this.changed.fire(undefined);
+  }
+
+  /** Redraws the tree from the loaded jobs, without querying the system again. */
+  redraw() {
     this.changed.fire(undefined);
   }
 
@@ -135,14 +141,16 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
         const inquiry = await this.cachedInquiry(node);
         const item = new vscode.TreeItem(job.name, vscode.TreeItemCollapsibleState.None);
         item.id = `job:${node.filterIndex}:${job.jobId}`;
-        item.description = `${job.user}  ${job.number}  ${job.status}` + (inquiry ? `  ${inquiry.id}` : "");
-        item.iconPath = job.status === "MSGW"
+        const debugging = !!this.sessions.get(job.jobId);
+        item.description = `${job.user}  ${job.number}  ${job.status}` + (inquiry ? `  ${inquiry.id}` : "") + (debugging ? "  · debugging" : "");
+        item.iconPath = debugging ? new vscode.ThemeIcon("debug", new vscode.ThemeColor("debugIcon.startForeground"))
+          : job.status === "MSGW"
           ? new vscode.ThemeIcon("warning", new vscode.ThemeColor("list.warningForeground"))
           : job.status === "HLD" ? new vscode.ThemeIcon("debug-pause")
           : new vscode.ThemeIcon(job.type === "INT" ? "terminal" : "server-process");
         item.tooltip = jobTooltip(job, inquiry);
-        item.contextValue = job.status === "MSGW" ? (inquiry?.source === "QSYSOPR" ? "job_msgw_reply" : "job_msgw")
-          : job.status === "HLD" ? "job_held" : "job";
+        item.contextValue = (job.status === "MSGW" ? (inquiry?.source === "QSYSOPR" ? "job_msgw_reply" : "job_msgw")
+          : job.status === "HLD" ? "job_held" : "job") + (debugging ? "_debugging" : "");
         return item;
       }
       case "message": {
@@ -191,7 +199,8 @@ function jobTooltip(job: ActiveJob, inquiry: Inquiry | undefined): vscode.Markdo
 // ----- Commands -----
 
 export function registerJobBrowser(context: vscode.ExtensionContext, jobDebugger: JobDebugger) {
-  const browser = new JobBrowser(context);
+  const browser = new JobBrowser(context, jobDebugger.sessions);
+  context.subscriptions.push(jobDebugger.sessions.onDidChange(() => browser.redraw()));
   // Filters can be reordered by dragging one onto another (it goes before it) or onto empty space (it goes last).
   const dragAndDropController: vscode.TreeDragAndDropController<Node> = {
     dragMimeTypes: [FILTER_MIME],
@@ -276,6 +285,11 @@ export function registerJobBrowser(context: vscode.ExtensionContext, jobDebugger
       if (node?.kind !== "job") return;
       if (await replyToJob(connection, node.job)) browser.refresh();
     })),
+
+    vscode.commands.registerCommand("jobDebug.browser.stopDebugging", async (node?: JobNode) => {
+      const session = node?.kind === "job" ? jobDebugger.sessions.get(node.job.jobId) : undefined;
+      if (session) await vscode.debug.stopDebugging(session);
+    }),
 
     vscode.commands.registerCommand("jobDebug.browser.hold", (node?: JobNode) => withConnection(async connection => {
       if (node?.kind === "job" && await controlJob(connection, node.job, "HLDJOB")) browser.refresh();

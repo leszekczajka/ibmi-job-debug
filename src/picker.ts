@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { C4iConnection } from "./c4i";
 import { fetchInquiry, inquirySummary } from "./inquiry";
+import { DebugSessions } from "./sessions";
 import { ActiveJob, JobScope, RecentJob, buildJobQuery, groupJobs, parseJobId, rowToJob } from "./jobs";
 
 /** What the user picked: a listed job, or a job ID typed by hand. */
@@ -16,7 +17,7 @@ class ToggleButton implements vscode.QuickInputButton {
   constructor(public iconPath: vscode.ThemeIcon, public tooltip: string, readonly id: string) {}
 }
 
-export async function pickJob(connection: C4iConnection, recent: RecentJob[]): Promise<PickedJob | undefined> {
+export async function pickJob(connection: C4iConnection, recent: RecentJob[], sessions: DebugSessions): Promise<PickedJob | undefined> {
   const settings = vscode.workspace.getConfiguration("jobDebug");
   const scope: JobScope = {
     allUsers: settings.get<boolean>("showAllUsers", false),
@@ -55,7 +56,7 @@ export async function pickJob(connection: C4iConnection, recent: RecentJob[]): P
     return {
       label: job.name,
       iconPath: new vscode.ThemeIcon(icon),
-      description: `${job.user}  ${job.number}  ${job.status}`,
+      description: `${job.user}  ${job.number}  ${job.status}` + (sessions.get(job.jobId) ? "  · debugging" : ""),
       detail: inquiry ? `${inquiry}   (${where})` : where,
       pick: { job },
     };

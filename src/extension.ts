@@ -4,10 +4,13 @@ import { C4iConnection, getConnection, onConnectionChange } from "./c4i";
 import { JobDebugger } from "./debugger";
 import { PasswordStore } from "./password";
 import { pickJob } from "./picker";
+import { DebugSessions } from "./sessions";
 
 export function activate(context: vscode.ExtensionContext) {
   const passwords = new PasswordStore(context);
-  const jobDebugger = new JobDebugger(context, passwords);
+  const sessions = new DebugSessions();
+  context.subscriptions.push(sessions);
+  const jobDebugger = new JobDebugger(context, passwords, sessions);
   const browser = registerJobBrowser(context, jobDebugger);
   void onConnectionChange(context, () => browser.refresh());
 
@@ -15,7 +18,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand("jobDebug.attach", async () => {
       const connection = await requireConnection();
       if (!connection) return;
-      const picked = await pickJob(connection, jobDebugger.getRecent(connection));
+      const picked = await pickJob(connection, jobDebugger.getRecent(connection), sessions);
       if (!picked) return;
       await jobDebugger.attach(connection, "job" in picked ? picked.job : picked.jobId);
     }),

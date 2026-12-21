@@ -2,12 +2,17 @@ import * as vscode from "vscode";
 import { C4iConnection, IBMI_DEBUG_ID, debugEngineStatus, debugSettings } from "./c4i";
 import { ActiveJob, DEFAULT_RECENT_COUNT, RecentJob, addRecent, parseJobId } from "./jobs";
 import { PasswordStore } from "./password";
+import { DebugSessions } from "./sessions";
 
 const RECENT_KEY = "jobDebug.recent:";
 
 /** Attaches the IBM i debugger to jobs and remembers the recently debugged ones. */
 export class JobDebugger {
-  constructor(private readonly context: vscode.ExtensionContext, private readonly passwords: PasswordStore) {}
+  constructor(
+    private readonly context: vscode.ExtensionContext,
+    private readonly passwords: PasswordStore,
+    readonly sessions: DebugSessions,
+  ) {}
 
   private recentKey(connection: C4iConnection) {
     return RECENT_KEY + connection.currentHost.toLowerCase();
@@ -28,6 +33,13 @@ export class JobDebugger {
 
   /** Attaches to a listed job or to a typed job ID. Returns whether the debug session started. */
   async attach(connection: C4iConnection, target: ActiveJob | string): Promise<boolean> {
+    const targetId = typeof target === "string" ? target : target.jobId;
+    if (this.sessions.get(targetId)) {
+      // A second attach to the same job breaks the first session.
+      vscode.window.showInformationMessage(`Job Debug: ${targetId} is already being debugged in this window.`);
+      await vscode.commands.executeCommand("workbench.view.debug");
+      return false;
+    }
     if (!(await requireDebugExtension())) return false;
     const engine = await checkDebugEngine(connection);
     if (engine === "cancel") return false;

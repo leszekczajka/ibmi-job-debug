@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A job that is being debugged in this window shows "debugging" and a debug icon (Job Browser and job list); instead of **Debug** it has **Stop Debugging**, and attaching to it again is refused, since a second attach breaks the first session
 - The job list (Attach Debugger to Job...) closes when you click outside it, like other VS Code pickers
 - Job Browser: **Hold Job** and **Release Job** in a job's context menu (`HLDJOB` / `RLSJOB`, after a confirmation); held jobs (HLD) have a pause icon
 

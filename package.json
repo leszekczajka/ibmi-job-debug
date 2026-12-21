@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.3.4-dev.1",
+  "version": "0.3.4-dev.2",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -134,6 +134,12 @@
         "title": "Release Job",
         "category": "Job Browser",
         "icon": "$(debug-continue)"
+      },
+      {
+        "command": "jobDebug.browser.stopDebugging",
+        "title": "Stop Debugging",
+        "category": "Job Browser",
+        "icon": "$(debug-disconnect)"
       }
     ],
     "menus": {
@@ -200,6 +206,10 @@
         {
           "command": "jobDebug.browser.release",
           "when": "false"
+        },
+        {
+          "command": "jobDebug.browser.stopDebugging",
+          "when": "false"
         }
       ],
       "view/item/context": [
@@ -240,32 +250,42 @@
         },
         {
           "command": "jobDebug.browser.reply",
-          "when": "view == jobDebug.jobBrowser && viewItem == job_msgw_reply",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job_msgw_reply/",
           "group": "inline@1"
         },
         {
           "command": "jobDebug.browser.debug",
-          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job(_msgw|_msgw_reply|_held)?$/",
+          "group": "inline@2"
+        },
+        {
+          "command": "jobDebug.browser.stopDebugging",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /_debugging$/",
           "group": "inline@2"
         },
         {
           "command": "jobDebug.browser.debug",
-          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job(_msgw|_msgw_reply|_held)?$/",
+          "group": "1_job@1"
+        },
+        {
+          "command": "jobDebug.browser.stopDebugging",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /_debugging$/",
           "group": "1_job@1"
         },
         {
           "command": "jobDebug.browser.reply",
-          "when": "view == jobDebug.jobBrowser && viewItem == job_msgw_reply",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job_msgw_reply/",
           "group": "1_job@2"
         },
         {
           "command": "jobDebug.browser.hold",
-          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/ && viewItem != job_held",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/ && viewItem =~ /^job(_msgw|_msgw_reply)?(_debugging)?$/",
           "group": "2_control@1"
         },
         {
           "command": "jobDebug.browser.release",
-          "when": "view == jobDebug.jobBrowser && viewItem == job_held",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job_held/",
           "group": "2_control@2"
         },
         {
