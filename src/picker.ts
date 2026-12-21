@@ -31,7 +31,6 @@ export async function pickJob(connection: C4iConnection, recent: RecentJob[]): P
   const qp = vscode.window.createQuickPick<Item>();
   qp.matchOnDescription = true;
   qp.matchOnDetail = true;
-  qp.ignoreFocusOut = true;
   qp.placeholder = "Pick a job to debug, or type a job ID (number/user/name)";
 
   const updateButtons = () => {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The job list (Attach Debugger to Job...) closes when you click outside it, like other VS Code pickers
 - Job Browser: **Hold Job** and **Release Job** in a job's context menu (`HLDJOB` / `RLSJOB`, after a confirmation); held jobs (HLD) have a pause icon
 
 ## 0.3.3
