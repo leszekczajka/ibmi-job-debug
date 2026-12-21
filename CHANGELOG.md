@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The debugger uses the Code for IBM i connection password (`code-for-ibmi.getPassword`): Code for IBM i asks once per connection to allow Job Debug access, and no separate password is needed. If access is denied, the password is asked and kept in VS Code's secret storage as before
+- Reply to Message sends a reply the message lists in its listed form when you type it in another case (`c` → `C`); other replies are sent as typed
 
 ## 0.3.2
 

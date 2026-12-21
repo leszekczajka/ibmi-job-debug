@@ -347,3 +347,12 @@ export function allowedReplies(text: string): string[] {
   const m = /\(([A-Z0-9*]{1,4}(?:\s+[A-Z0-9*]{1,4})+)\)\s*\.?\s*$/i.exec(text.trim());
   return m ? m[1].split(/\s+/) : [];
 }
+
+/**
+ * The reply to send: a listed reply typed in another case ("c" for "C") becomes the listed one;
+ * anything else is sent exactly as typed.
+ */
+export function normalizeReply(reply: string, allowed: string[]): string {
+  const typed = reply.trim();
+  return allowed.find(a => a.toUpperCase() === typed.toUpperCase()) ?? typed;
+}

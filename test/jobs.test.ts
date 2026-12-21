@@ -2,7 +2,7 @@ import { test } from "node:test";
 import * as assert from "node:assert/strict";
 import {
   ActiveJob, addRecent, allowedReplies, buildFilterQuery, buildInquiryQueries, buildJobQuery, buildReplyCommand, bySubsystem,
-  criterionValues, formatMessageHelp, groupJobs, moveItem, parseJobId, rowToInquiry, rowToJob,
+  criterionValues, formatMessageHelp, groupJobs, moveItem, normalizeReply, parseJobId, rowToInquiry, rowToJob,
 } from "../src/jobs";
 
 const job = (id: string, status = "DEQW", currentUser?: string): ActiveJob => {
@@ -180,4 +180,10 @@ test("allowed replies from the message text", () => {
   assert.deepEqual(allowedReplies("Error in program (R C)"), ["R", "C"]);
   assert.deepEqual(allowedReplies("Wystąpił błąd w programie OUTATH01PG. Wciśnij R aby powtórzyć"), []);
   assert.deepEqual(allowedReplies("Value (abc) is not valid."), []);
+});
+
+test("reply: a listed reply in another case becomes the listed one", () => {
+  assert.equal(normalizeReply(" c ", ["C", "G", "D", "F"]), "C");
+  assert.equal(normalizeReply("R", ["C", "G", "D", "F"]), "R");
+  assert.equal(normalizeReply("Tak, kontynuuj", []), "Tak, kontynuuj");
 });

@@ -4,7 +4,7 @@ import { JobDebugger } from "./debugger";
 import { fetchInquiry, inquirySummary } from "./inquiry";
 import {
   ActiveJob, DEFAULT_FILTERS, Inquiry, JobFilter,
-  allowedReplies, buildFilterQuery, buildReplyCommand, bySubsystem, criterionValues, formatMessageHelp, moveItem, rowToJob,
+  allowedReplies, buildFilterQuery, normalizeReply, buildReplyCommand, bySubsystem, criterionValues, formatMessageHelp, moveItem, rowToJob,
 } from "./jobs";
 
 export const VIEW_ID = "jobDebug.jobBrowser";
@@ -339,22 +339,24 @@ async function replyToJob(connection: C4iConnection, job: ActiveJob): Promise<bo
     "Reply...");
   if (open !== "Reply...") return false;
 
-  const reply = await vscode.window.showInputBox({
+  const allowed = allowedReplies(inquiry.text);
+  const typed = await vscode.window.showInputBox({
     title: `Reply to ${inquiry.id} (${job.jobId})`,
     prompt: inquiry.text,
-    placeHolder: replyPlaceholder(allowedReplies(inquiry.text)),
+    placeHolder: replyPlaceholder(allowed),
     ignoreFocusOut: true,
     validateInput: v => (!v.trim() ? "Type a reply" : v.length > 132 ? "At most 132 characters" : undefined),
   });
-  if (!reply?.trim()) return false;
+  if (!typed?.trim()) return false;
+  const reply = normalizeReply(typed, allowed);
 
   const confirm = await vscode.window.showWarningMessage(
-    `Send the reply "${reply.trim()}" to ${inquiry.id} of job ${job.jobId}?`, { modal: true }, "Send Reply");
+    `Send the reply "${reply}" to ${inquiry.id} of job ${job.jobId}?`, { modal: true }, "Send Reply");
   if (confirm !== "Send Reply") return false;
 
   try {
-    await runCL(connection, buildReplyCommand(inquiry, reply.trim()));
-    vscode.window.showInformationMessage(`Job Debug: reply "${reply.trim()}" sent to ${inquiry.id} of ${job.jobId}.`);
+    await runCL(connection, buildReplyCommand(inquiry, reply));
+    vscode.window.showInformationMessage(`Job Debug: reply "${reply}" sent to ${inquiry.id} of ${job.jobId}.`);
     return true;
   } catch (e) {
     vscode.window.showErrorMessage(`Job Debug: the reply was not sent. ${e instanceof Error ? e.message : String(e)}`);
