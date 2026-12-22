@@ -198,7 +198,11 @@ function jobTooltip(job: ActiveJob, inquiry: Inquiry | undefined): vscode.Markdo
 
 // ----- Commands -----
 
-export function registerJobBrowser(context: vscode.ExtensionContext, jobDebugger: JobDebugger) {
+export function registerJobBrowser(
+  context: vscode.ExtensionContext,
+  jobDebugger: JobDebugger,
+  showJobLog: (jobId: string) => Promise<void>,
+) {
   const browser = new JobBrowser(context, jobDebugger.sessions);
   context.subscriptions.push(jobDebugger.sessions.onDidChange(() => browser.redraw()));
   // Filters can be reordered by dragging one onto another (it goes before it) or onto empty space (it goes last).
@@ -289,6 +293,10 @@ export function registerJobBrowser(context: vscode.ExtensionContext, jobDebugger
     vscode.commands.registerCommand("jobDebug.browser.stopDebugging", async (node?: JobNode) => {
       const session = node?.kind === "job" ? jobDebugger.sessions.get(node.job.jobId) : undefined;
       if (session) await vscode.debug.stopDebugging(session);
+    }),
+
+    vscode.commands.registerCommand("jobDebug.browser.showJobLog", async (node?: JobNode) => {
+      if (node?.kind === "job") await showJobLog(node.job.jobId);
     }),
 
     vscode.commands.registerCommand("jobDebug.browser.hold", (node?: JobNode) => withConnection(async connection => {

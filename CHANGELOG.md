@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Show Job Log** (Job Browser, or **Job Debug: Show Job Log...** for a typed job ID): the job's log in a read-only editor tab, oldest first like DSPJOBLOG; commands the job ran, and for errors, inquiries and diagnostics the formatted help text. Refresh in the tab, setting `jobDebug.jobLogMessages` (default 500)
+
 ## 0.3.4
 
 - A job that is being debugged in this window shows "debugging" and a debug icon (Job Browser and job list); instead of **Debug** it has **Stop Debugging**, and attaching to it again is refused, since a second attach breaks the first session

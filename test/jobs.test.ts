@@ -4,6 +4,7 @@ import {
   ActiveJob, addRecent, allowedReplies, buildJobControlCommand, buildFilterQuery, buildInquiryQueries, buildJobQuery, buildReplyCommand, bySubsystem,
   criterionValues, formatMessageHelp, groupJobs, moveItem, normalizeReply, parseJobId, rowToInquiry, rowToJob,
 } from "../src/jobs";
+import { buildJobLogQuery, formatJobLog, rowToJobLogMessage } from "../src/joblog";
 
 const job = (id: string, status = "DEQW", currentUser?: string): ActiveJob => {
   const [number, user, name] = id.split("/");
@@ -192,4 +193,31 @@ test("hold and release commands", () => {
   assert.equal(buildJobControlCommand("HLDJOB", "282168/dv_pub_sft/pub_sta"), "HLDJOB JOB(282168/DV_PUB_SFT/PUB_STA)");
   assert.equal(buildJobControlCommand("RLSJOB", "282168/DV_PUB_SFT/PUB_STA"), "RLSJOB JOB(282168/DV_PUB_SFT/PUB_STA)");
   assert.throws(() => buildJobControlCommand("HLDJOB", "PUB_STA; DLTLIB X"));
+});
+
+test("job log query binds the job and limits the rows", () => {
+  const q = buildJobLogQuery("244388/LB_ECA/ECA_APM_ND", 501);
+  assert.equal(count(q.sql), 1);
+  assert.match(q.sql, /FETCH FIRST 501 ROWS ONLY/);
+});
+
+test("job log text: oldest first, commands as requests, help for errors only", () => {
+  const rows = [
+    { MESSAGE_TIMESTAMP: "2026-12-22 15:17:24.700495", MESSAGE_ID: "CPA0702", MESSAGE_TYPE: "INQUIRY", SEVERITY: 99,
+      MESSAGE_TEXT: "CEE9901 received by procedure SYSTSKNDPC. (C D I R)",
+      MESSAGE_SECOND_LEVEL_TEXT: "&N Cause . . . :   An error. &N Possible choices: &B C -- Cancel.",
+      FROM_PROGRAM: "QCLXERR", FROM_INSTRUCTION: "00DA", TO_LIBRARY: "MSYSLAB", TO_PROGRAM: "SYSTSKNDPC", TO_PROCEDURE: "SYSTSKNDPC", TO_INSTRUCTION: "5900" },
+    { MESSAGE_TIMESTAMP: "2026-12-22 15:17:24.448300", MESSAGE_ID: null, MESSAGE_TYPE: "REQUEST", SEVERITY: 0,
+      MESSAGE_TEXT: "226 - CLRPFM FILE(MYLIB/FSTDOUT0F)", MESSAGE_SECOND_LEVEL_TEXT: null },
+    { MESSAGE_TIMESTAMP: "2026-12-22 15:17:24.455858", MESSAGE_ID: "CPC3101", MESSAGE_TYPE: "COMPLETION", SEVERITY: 0,
+      MESSAGE_TEXT: "Member cleared.", MESSAGE_SECOND_LEVEL_TEXT: "&N Cause: not shown" },
+  ].map(rowToJobLogMessage);
+  const text = formatJobLog("244388/LB_ECA/ECA_APM_ND", rows, "now", false);
+  const inquiry = text.indexOf("CPA0702"), request = text.indexOf("> 226 - CLRPFM");
+  assert.ok(request > 0 && inquiry > request, "oldest first");
+  assert.match(text, /2026-12-22 15:17:24  CPA0702  Inquiry  sev 99/);
+  assert.match(text, /\(from QCLXERR \(00DA\) · to MSYSLAB\/SYSTSKNDPC \(5900\)\)/);
+  assert.match(text, /\n      Cause \. \. \. :   An error\.\n/);
+  assert.match(text, /\n          C -- Cancel\./);
+  assert.doesNotMatch(text, /not shown/);
 });

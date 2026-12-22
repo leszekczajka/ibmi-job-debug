@@ -1,5 +1,7 @@
 import * as vscode from "vscode";
 import { registerJobBrowser } from "./browser";
+import { registerJobLog } from "./joblogView";
+import { parseJobId } from "./jobs";
 import { C4iConnection, getConnection, onConnectionChange } from "./c4i";
 import { JobDebugger } from "./debugger";
 import { PasswordStore } from "./password";
@@ -11,7 +13,8 @@ export function activate(context: vscode.ExtensionContext) {
   const sessions = new DebugSessions();
   context.subscriptions.push(sessions);
   const jobDebugger = new JobDebugger(context, passwords, sessions);
-  const browser = registerJobBrowser(context, jobDebugger);
+  const showJobLog = registerJobLog(context);
+  const browser = registerJobBrowser(context, jobDebugger, showJobLog);
   void onConnectionChange(context, () => browser.refresh());
 
   context.subscriptions.push(
@@ -21,6 +24,18 @@ export function activate(context: vscode.ExtensionContext) {
       const picked = await pickJob(connection, jobDebugger.getRecent(connection), sessions);
       if (!picked) return;
       await jobDebugger.attach(connection, "job" in picked ? picked.job : picked.jobId);
+    }),
+
+    vscode.commands.registerCommand("jobDebug.showJobLog", async () => {
+      if (!(await requireConnection())) return;
+      const typed = await vscode.window.showInputBox({
+        title: "Show Job Log",
+        prompt: "Job ID (number/user/name)",
+        placeHolder: "e.g. 282168/BATCHUSR/MYJOB",
+        validateInput: v => (parseJobId(v) ? undefined : "Type the job ID as number/user/name"),
+      });
+      const jobId = typed && parseJobId(typed);
+      if (jobId) await showJobLog(jobId);
     }),
 
     vscode.commands.registerCommand("jobDebug.forgetPassword", async () => {

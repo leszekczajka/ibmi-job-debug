@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.3.4",
+  "version": "0.3.5-dev.0",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -140,6 +140,24 @@
         "title": "Stop Debugging",
         "category": "Job Browser",
         "icon": "$(debug-disconnect)"
+      },
+      {
+        "command": "jobDebug.showJobLog",
+        "title": "Show Job Log...",
+        "category": "Job Debug",
+        "enablement": "code-for-ibmi:connected"
+      },
+      {
+        "command": "jobDebug.browser.showJobLog",
+        "title": "Show Job Log",
+        "category": "Job Browser",
+        "icon": "$(output)"
+      },
+      {
+        "command": "jobDebug.refreshJobLog",
+        "title": "Refresh Job Log",
+        "category": "Job Debug",
+        "icon": "$(refresh)"
       }
     ],
     "menus": {
@@ -210,6 +228,14 @@
         {
           "command": "jobDebug.browser.stopDebugging",
           "when": "false"
+        },
+        {
+          "command": "jobDebug.browser.showJobLog",
+          "when": "false"
+        },
+        {
+          "command": "jobDebug.refreshJobLog",
+          "when": "resourceScheme == jobdebug-joblog"
         }
       ],
       "view/item/context": [
@@ -279,6 +305,11 @@
           "group": "1_job@2"
         },
         {
+          "command": "jobDebug.browser.showJobLog",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
+          "group": "1_job@3"
+        },
+        {
           "command": "jobDebug.browser.hold",
           "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/ && viewItem =~ /^job(_msgw|_msgw_reply)?(_debugging)?$/",
           "group": "2_control@1"
@@ -292,6 +323,13 @@
           "command": "jobDebug.browser.copyJobId",
           "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
           "group": "9_copy@1"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "jobDebug.refreshJobLog",
+          "when": "resourceScheme == jobdebug-joblog",
+          "group": "navigation"
         }
       ]
     },
@@ -360,6 +398,13 @@
           "type": "boolean",
           "default": true,
           "description": "The IBM i Debug Service password is normally the Code for IBM i connection password, used with your permission (Code for IBM i asks once per connection). When that is denied: remember the password you type in VS Code's secret storage (OS credential manager), per system and user. When off, it is asked once per VS Code session."
+        },
+        "jobDebug.jobLogMessages": {
+          "type": "integer",
+          "default": 500,
+          "minimum": 1,
+          "maximum": 5000,
+          "description": "How many of a job's newest messages Show Job Log reads."
         }
       }
     },
