@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.5
 
 - **Show Job Log** (Job Browser, or **Job Debug: Show Job Log...** for a typed job ID): the job's log in a read-only editor tab, oldest first like DSPJOBLOG; commands the job ran, and for errors, inquiries and diagnostics the formatted help text. Refresh in the tab, setting `jobDebug.jobLogMessages` (default 500)
 
