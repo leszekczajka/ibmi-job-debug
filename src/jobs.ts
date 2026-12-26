@@ -363,3 +363,12 @@ export function buildJobControlCommand(command: "HLDJOB" | "RLSJOB", jobId: stri
   if (!id) throw new Error(`Not a job ID: ${jobId}`);
   return `${command} JOB(${id})`;
 }
+
+/** ENDJOB for a job: *CNTRLD gives the job `delay` seconds to end on its own, *IMMED ends it now. */
+export function buildEndJobCommand(jobId: string, option: "*CNTRLD" | "*IMMED", delay = 30): string {
+  const id = parseJobId(jobId);
+  if (!id) throw new Error(`Not a job ID: ${jobId}`);
+  if (option === "*IMMED") return `ENDJOB JOB(${id}) OPTION(*IMMED)`;
+  const seconds = Math.min(99999, Math.max(1, Math.floor(delay)));
+  return `ENDJOB JOB(${id}) OPTION(*CNTRLD) DELAY(${seconds})`;
+}

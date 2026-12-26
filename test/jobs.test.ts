@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
 import {
-  ActiveJob, addRecent, allowedReplies, buildJobControlCommand, buildFilterQuery, buildInquiryQueries, buildJobQuery, buildReplyCommand, bySubsystem,
+  ActiveJob, addRecent, allowedReplies, buildEndJobCommand, buildJobControlCommand, buildFilterQuery, buildInquiryQueries, buildJobQuery, buildReplyCommand, bySubsystem,
   criterionValues, formatMessageHelp, groupJobs, moveItem, normalizeReply, parseJobId, rowToInquiry, rowToJob,
 } from "../src/jobs";
 import { buildJobLogQuery, formatJobLog, rowToJobLogMessage } from "../src/joblog";
@@ -220,4 +220,10 @@ test("job log text: oldest first, commands as requests, help for errors only", (
   assert.match(text, /\n      Cause \. \. \. :   An error\.\n/);
   assert.match(text, /\n          C -- Cancel\./);
   assert.doesNotMatch(text, /not shown/);
+});
+
+test("end job command", () => {
+  assert.equal(buildEndJobCommand("282168/dv_pub_sft/pub_sta", "*CNTRLD"), "ENDJOB JOB(282168/DV_PUB_SFT/PUB_STA) OPTION(*CNTRLD) DELAY(30)");
+  assert.equal(buildEndJobCommand("282168/DV_PUB_SFT/PUB_STA", "*IMMED"), "ENDJOB JOB(282168/DV_PUB_SFT/PUB_STA) OPTION(*IMMED)");
+  assert.throws(() => buildEndJobCommand("PUB_STA) OPTION(*IMMED", "*CNTRLD"));
 });

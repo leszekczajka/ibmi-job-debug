@@ -5,7 +5,7 @@ import { fetchInquiry, inquirySummary } from "./inquiry";
 import { DebugSessions } from "./sessions";
 import {
   ActiveJob, DEFAULT_FILTERS, Inquiry, JobFilter,
-  allowedReplies, buildFilterQuery, buildJobControlCommand, normalizeReply, buildReplyCommand, bySubsystem, criterionValues, formatMessageHelp, moveItem, rowToJob,
+  allowedReplies, buildEndJobCommand, buildFilterQuery, buildJobControlCommand, normalizeReply, buildReplyCommand, bySubsystem, criterionValues, formatMessageHelp, moveItem, rowToJob,
 } from "./jobs";
 
 export const VIEW_ID = "jobDebug.jobBrowser";
@@ -307,6 +307,10 @@ export function registerJobBrowser(
       if (node?.kind === "job" && await controlJob(connection, node.job, "RLSJOB")) browser.refresh();
     })),
 
+    vscode.commands.registerCommand("jobDebug.browser.end", (node?: JobNode) => withConnection(async connection => {
+      if (node?.kind === "job" && await endJob(connection, node.job, !!jobDebugger.sessions.get(node.job.jobId))) browser.refresh();
+    })),
+
     vscode.commands.registerCommand("jobDebug.browser.copyJobId", async (node?: JobNode) => {
       if (node?.kind === "job") await vscode.env.clipboard.writeText(node.job.jobId);
     }),
@@ -411,6 +415,34 @@ async function controlJob(connection: C4iConnection, job: ActiveJob, command: "H
     return true;
   } catch (e) {
     vscode.window.showErrorMessage(`Job Debug: ${command} failed. ${e instanceof Error ? e.message : String(e)}`);
+    return false;
+  }
+}
+
+/** Ends a job: asks how (controlled or immediate), confirms, runs ENDJOB. Returns whether it ran. */
+async function endJob(connection: C4iConnection, job: ActiveJob, debugging: boolean): Promise<boolean> {
+  type Choice = vscode.QuickPickItem & { option: "*CNTRLD" | "*IMMED" };
+  const choice = await vscode.window.showQuickPick<Choice>([
+    { label: "Controlled", description: "OPTION(*CNTRLD) DELAY(30)", detail: "The job gets 30 seconds to end on its own, then it is ended.", option: "*CNTRLD" },
+    { label: "Immediately", description: "OPTION(*IMMED)", detail: "The job is ended now, without cleanup by its programs.", option: "*IMMED" },
+  ], { title: `End job ${job.jobId}`, placeHolder: "How should the job end?" });
+  if (!choice) return false;
+
+  const command = buildEndJobCommand(job.jobId, choice.option);
+  const confirm = await vscode.window.showWarningMessage(
+    `End job ${job.jobId} ${choice.option === "*IMMED" ? "immediately" : "controlled"}?`,
+    {
+      modal: true,
+      detail: command + (debugging ? "\n\nThe job is being debugged in this window; the debug session ends with it." : ""),
+    },
+    "End Job");
+  if (confirm !== "End Job") return false;
+  try {
+    await runCL(connection, command);
+    vscode.window.showInformationMessage(`Job Debug: ending job ${job.jobId}.`);
+    return true;
+  } catch (e) {
+    vscode.window.showErrorMessage(`Job Debug: ENDJOB failed. ${e instanceof Error ? e.message : String(e)}`);
     return false;
   }
 }

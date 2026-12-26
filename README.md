@@ -41,6 +41,7 @@ A **Job Browser** view in the IBM i side bar (with Object Browser) lists active 
 - **Reply to Message...** (reply icon, jobs in MSGW whose message is in QSYSOPR): shows the message with its help text, asks for the reply, asks you to confirm and sends it (`SNDRPY`)
 - **Show Job Log** opens the job's log in an editor tab, oldest first like DSPJOBLOG: commands the job ran, and for errors, inquiries and diagnostics the full help text (cause, recovery, possible replies). **Refresh** in the tab reads it again; **Job Debug: Show Job Log...** opens it for a typed job ID
 - **Hold Job** / **Release Job** in a job's context menu (`HLDJOB` / `RLSJOB`, after a confirmation); held jobs have a pause icon
+- **End Job...** in a job's context menu: controlled (`ENDJOB OPTION(*CNTRLD) DELAY(30)`) or immediate (`OPTION(*IMMED)`), after a confirmation that shows the command
 - **Copy Job ID**, **Refresh**, **Reset Filters to Defaults**
 
 Filters are kept per system in VS Code, not on the IBM i.
@@ -51,7 +52,7 @@ Filters are kept per system in VS Code, not on the IBM i.
 - IBM i 7.3 or later, with current PTFs
 - IBM i Debug Service PTFs, the Debug Server (`STRDBGSVR`) and the Debug Service running
 - Authority to debug the job: for a job of another user, `*SERVICE` special authority (or the `QIBM_SERVICE_JOB` function usage) and authority to that user profile
-- To answer a message from the Job Browser: authority to the QSYSOPR message queue; to hold or release another user's job: `*JOBCTL` special authority
+- To answer a message from the Job Browser: authority to the QSYSOPR message queue; to hold, release or end another user's job: `*JOBCTL` special authority
 
 ## Settings
 

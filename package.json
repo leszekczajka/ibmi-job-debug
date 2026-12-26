@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.3.5",
+  "version": "0.3.6-dev.0",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -158,6 +158,12 @@
         "title": "Refresh Job Log",
         "category": "Job Debug",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "jobDebug.browser.end",
+        "title": "End Job...",
+        "category": "Job Browser",
+        "icon": "$(stop-circle)"
       }
     ],
     "menus": {
@@ -236,6 +242,10 @@
         {
           "command": "jobDebug.refreshJobLog",
           "when": "resourceScheme == jobdebug-joblog"
+        },
+        {
+          "command": "jobDebug.browser.end",
+          "when": "false"
         }
       ],
       "view/item/context": [
@@ -318,6 +328,11 @@
           "command": "jobDebug.browser.release",
           "when": "view == jobDebug.jobBrowser && viewItem =~ /^job_held/",
           "group": "2_control@2"
+        },
+        {
+          "command": "jobDebug.browser.end",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
+          "group": "2_control@3"
         },
         {
           "command": "jobDebug.browser.copyJobId",
