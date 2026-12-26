@@ -13,8 +13,8 @@ export function activate(context: vscode.ExtensionContext) {
   const sessions = new DebugSessions();
   context.subscriptions.push(sessions);
   const jobDebugger = new JobDebugger(context, passwords, sessions);
-  const showJobLog = registerJobLog(context);
-  const browser = registerJobBrowser(context, jobDebugger, showJobLog);
+  const views = registerJobLog(context);
+  const browser = registerJobBrowser(context, jobDebugger, views);
   void onConnectionChange(context, () => browser.refresh());
 
   context.subscriptions.push(
@@ -35,7 +35,7 @@ export function activate(context: vscode.ExtensionContext) {
         validateInput: v => (parseJobId(v) ? undefined : "Type the job ID as number/user/name"),
       });
       const jobId = typed && parseJobId(typed);
-      if (jobId) await showJobLog(jobId);
+      if (jobId) await views.showJobLog(jobId);
     }),
 
     vscode.commands.registerCommand("jobDebug.forgetPassword", async () => {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Job Browser: **Show Call Stack** opens the job's call stack in an editor tab (most recent call first, by thread; program, module, procedure, statement). IBM i system entries are hidden unless `jobDebug.callStackSystemEntries` is on
+- A job's tooltip shows where its programs are now (`Now in: library/program module procedure (statement)`), read when you hover over it
 - Job Browser: **End Job...** in a job's context menu, controlled (`*CNTRLD`, 30 seconds) or immediate (`*IMMED`), after a confirmation that shows the `ENDJOB` command
 
 ## 0.3.5

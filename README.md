@@ -40,6 +40,7 @@ A **Job Browser** view in the IBM i side bar (with Object Browser) lists active 
 - **Debug** (bug icon) attaches the debugger to the job, the same way as the command
 - **Reply to Message...** (reply icon, jobs in MSGW whose message is in QSYSOPR): shows the message with its help text, asks for the reply, asks you to confirm and sends it (`SNDRPY`)
 - **Show Job Log** opens the job's log in an editor tab, oldest first like DSPJOBLOG: commands the job ran, and for errors, inquiries and diagnostics the full help text (cause, recovery, possible replies). **Refresh** in the tab reads it again; **Job Debug: Show Job Log...** opens it for a typed job ID
+- **Show Call Stack** opens the job's call stack in an editor tab, most recent call first, by thread: program, module, procedure and statement. IBM i's own entries (QSYS programs, licensed internal code) are hidden unless you turn on `jobDebug.callStackSystemEntries`. A job's tooltip also shows where its programs are now (`Now in: …`)
 - **Hold Job** / **Release Job** in a job's context menu (`HLDJOB` / `RLSJOB`, after a confirmation); held jobs have a pause icon
 - **End Job...** in a job's context menu: controlled (`ENDJOB OPTION(*CNTRLD) DELAY(30)`) or immediate (`OPTION(*IMMED)`), after a confirmation that shows the command
 - **Copy Job ID**, **Refresh**, **Reset Filters to Defaults**
@@ -62,6 +63,7 @@ Filters are kept per system in VS Code, not on the IBM i.
 | `jobDebug.jobTypes` | `BCH, BCI, INT, PJ` | Job types listed |
 | `jobDebug.excludeJobNames` | Code for IBM i, SSH and debugger jobs | Job names never listed |
 | `jobDebug.recentCount` | `10` | Recently debugged jobs remembered per system and shown first (0 = off) |
+| `jobDebug.callStackSystemEntries` | `false` | Show Call Stack also lists IBM i's own entries |
 | `jobDebug.jobLogMessages` | `500` | How many of a job's newest messages Show Job Log reads |
 | `jobDebug.rememberPassword` | `true` | When access to the connection password is denied: keep the typed password in secret storage; when off it is asked once per session |
 

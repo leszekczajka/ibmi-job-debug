@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.3.6-dev.0",
+  "version": "0.3.6-dev.1",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -155,7 +155,7 @@
       },
       {
         "command": "jobDebug.refreshJobLog",
-        "title": "Refresh Job Log",
+        "title": "Refresh",
         "category": "Job Debug",
         "icon": "$(refresh)"
       },
@@ -164,6 +164,12 @@
         "title": "End Job...",
         "category": "Job Browser",
         "icon": "$(stop-circle)"
+      },
+      {
+        "command": "jobDebug.browser.showCallStack",
+        "title": "Show Call Stack",
+        "category": "Job Browser",
+        "icon": "$(list-tree)"
       }
     ],
     "menus": {
@@ -246,6 +252,10 @@
         {
           "command": "jobDebug.browser.end",
           "when": "false"
+        },
+        {
+          "command": "jobDebug.browser.showCallStack",
+          "when": "false"
         }
       ],
       "view/item/context": [
@@ -318,6 +328,11 @@
           "command": "jobDebug.browser.showJobLog",
           "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
           "group": "1_job@3"
+        },
+        {
+          "command": "jobDebug.browser.showCallStack",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
+          "group": "1_job@4"
         },
         {
           "command": "jobDebug.browser.hold",
@@ -420,6 +435,11 @@
           "minimum": 1,
           "maximum": 5000,
           "description": "How many of a job's newest messages Show Job Log reads."
+        },
+        "jobDebug.callStackSystemEntries": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show Call Stack: also list IBM i's own entries (licensed internal code and QSYS programs such as QCMD and QLEAWI)."
         }
       }
     },

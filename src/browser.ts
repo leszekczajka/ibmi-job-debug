@@ -3,6 +3,8 @@ import { C4iConnection, getConnection, runCL } from "./c4i";
 import { JobDebugger } from "./debugger";
 import { fetchInquiry, inquirySummary } from "./inquiry";
 import { DebugSessions } from "./sessions";
+import { JobTextViews } from "./joblogView";
+import { buildStackQuery, currentPlace, describePlace, rowToStackEntry } from "./stack";
 import {
   ActiveJob, DEFAULT_FILTERS, Inquiry, JobFilter,
   allowedReplies, buildEndJobCommand, buildFilterQuery, buildJobControlCommand, normalizeReply, buildReplyCommand, bySubsystem, criterionValues, formatMessageHelp, moveItem, rowToJob,
@@ -116,6 +118,32 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
     return (await this.results.get(node.filterIndex))?.inquiries.get(node.job.jobId);
   }
 
+  /** Where each job's programs are now, read when its tooltip is first shown; kept for a short while. */
+  private readonly places = new Map<string, { at: number; text: string }>();
+
+  async resolveTreeItem(item: vscode.TreeItem, node: Node, token: vscode.CancellationToken): Promise<vscode.TreeItem> {
+    if (node.kind !== "job" || !(item.tooltip instanceof vscode.MarkdownString)) return item;
+    const cached = this.places.get(node.job.jobId);
+    let text = cached && Date.now() - cached.at < 15_000 ? cached.text : undefined;
+    if (text === undefined) {
+      const connection = await getConnection();
+      if (!connection || token.isCancellationRequested) return item;
+      try {
+        const q = buildStackQuery(node.job.jobId, false);
+        const place = currentPlace((await connection.runSQL(q.sql, { bindings: q.bindings })).map(rowToStackEntry));
+        text = place ? describePlace(place) : "";
+      } catch {
+        text = ""; // No authority to the job, or it has ended.
+      }
+      this.places.set(node.job.jobId, { at: Date.now(), text });
+    }
+    if (text) {
+      item.tooltip.appendMarkdown(`\n\n---\n\nNow in: `);
+      item.tooltip.appendText(text);
+    }
+    return item;
+  }
+
   async getTreeItem(node: Node): Promise<vscode.TreeItem> {
     switch (node.kind) {
       case "filter": {
@@ -201,7 +229,7 @@ function jobTooltip(job: ActiveJob, inquiry: Inquiry | undefined): vscode.Markdo
 export function registerJobBrowser(
   context: vscode.ExtensionContext,
   jobDebugger: JobDebugger,
-  showJobLog: (jobId: string) => Promise<void>,
+  views: JobTextViews,
 ) {
   const browser = new JobBrowser(context, jobDebugger.sessions);
   context.subscriptions.push(jobDebugger.sessions.onDidChange(() => browser.redraw()));
@@ -296,7 +324,11 @@ export function registerJobBrowser(
     }),
 
     vscode.commands.registerCommand("jobDebug.browser.showJobLog", async (node?: JobNode) => {
-      if (node?.kind === "job") await showJobLog(node.job.jobId);
+      if (node?.kind === "job") await views.showJobLog(node.job.jobId);
+    }),
+
+    vscode.commands.registerCommand("jobDebug.browser.showCallStack", async (node?: JobNode) => {
+      if (node?.kind === "job") await views.showCallStack(node.job.jobId);
     }),
 
     vscode.commands.registerCommand("jobDebug.browser.hold", (node?: JobNode) => withConnection(async connection => {

@@ -5,6 +5,7 @@ import {
   criterionValues, formatMessageHelp, groupJobs, moveItem, normalizeReply, parseJobId, rowToInquiry, rowToJob,
 } from "../src/jobs";
 import { buildJobLogQuery, formatJobLog, rowToJobLogMessage } from "../src/joblog";
+import { buildStackQuery, currentPlace, describePlace, formatStack, rowToStackEntry } from "../src/stack";
 
 const job = (id: string, status = "DEQW", currentUser?: string): ActiveJob => {
   const [number, user, name] = id.split("/");
@@ -226,4 +227,34 @@ test("end job command", () => {
   assert.equal(buildEndJobCommand("282168/dv_pub_sft/pub_sta", "*CNTRLD"), "ENDJOB JOB(282168/DV_PUB_SFT/PUB_STA) OPTION(*CNTRLD) DELAY(30)");
   assert.equal(buildEndJobCommand("282168/DV_PUB_SFT/PUB_STA", "*IMMED"), "ENDJOB JOB(282168/DV_PUB_SFT/PUB_STA) OPTION(*IMMED)");
   assert.throws(() => buildEndJobCommand("PUB_STA) OPTION(*IMMED", "*CNTRLD"));
+});
+
+const stackRows = [
+  { THREAD_ID: "1", ORDINAL_POSITION: 1, ENTRY_TYPE: "OPM", PROGRAM_LIBRARY_NAME: "QSYS", PROGRAM_NAME: "QCMD", STATEMENT_IDENTIFIERS: "0000000123" },
+  { THREAD_ID: "1", ORDINAL_POSITION: 2, ENTRY_TYPE: "ILE", PROGRAM_LIBRARY_NAME: "MSYSLAB", PROGRAM_NAME: "SYSTSKNDPC", MODULE_NAME: "SYSTSKNDPC", PROCEDURE_NAME: "SYSTSKNDPC", STATEMENT_IDENTIFIERS: "0000005900" },
+  { THREAD_ID: "1", ORDINAL_POSITION: 3, ENTRY_TYPE: "ILE", PROGRAM_LIBRARY_NAME: "MECALAB", PROGRAM_NAME: "ECANODE0S", MODULE_NAME: "ECANODE0MG", PROCEDURE_NAME: "S_ECANODE0_RUNDFTAPP", STATEMENT_IDENTIFIERS: "0000000356" },
+  { THREAD_ID: "1", ORDINAL_POSITION: 4, ENTRY_TYPE: "ILE", PROGRAM_LIBRARY_NAME: "QSYS", PROGRAM_NAME: "QMHSNDPM", STATEMENT_IDENTIFIERS: "" },
+  { THREAD_ID: "1", ORDINAL_POSITION: 5, ENTRY_TYPE: "LIC", LIC_PROCEDURE_NAME: "#cfochk", STATEMENT_IDENTIFIERS: "" },
+];
+
+test("stack query: one thread or all", () => {
+  assert.match(buildStackQuery("1/A/B", true).sql, /STACK_INFO\(\?, 'ALL'\)/);
+  assert.match(buildStackQuery("1/A/B", false).sql, /STACK_INFO\(\?\)/);
+});
+
+test("current place: the newest call that is not IBM i's own", () => {
+  const place = currentPlace(stackRows.map(rowToStackEntry))!;
+  assert.equal(describePlace(place), "MECALAB/ECANODE0S ECANODE0MG S_ECANODE0_RUNDFTAPP (356)");
+});
+
+test("call stack text: newest first, system entries hidden unless asked", () => {
+  const entries = stackRows.map(rowToStackEntry);
+  const text = formatStack("1/A/B", entries, "now", false);
+  assert.ok(text.indexOf("ECANODE0S") < text.indexOf("SYSTSKNDPC"), "newest first");
+  assert.doesNotMatch(text, /QCMD|QMHSNDPM|#cfochk/);
+  assert.match(text, /3 IBM i system entries hidden/);
+  assert.match(text, /MECALAB\/ECANODE0S\s+ECANODE0MG\s+S_ECANODE0_RUNDFTAPP\s+356/);
+  const all = formatStack("1/A/B", entries, "now", true);
+  assert.match(all, /QSYS\/QCMD/);
+  assert.match(all, /#cfochk/);
 });
