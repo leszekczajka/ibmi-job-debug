@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.7
 
 - **Debug This Job** button (bug icon) in the job log and call stack tabs: attaches the debugger to the job the tab shows
 
