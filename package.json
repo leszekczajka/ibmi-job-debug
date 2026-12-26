@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.3.6",
+  "version": "0.3.7-dev.0",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -170,6 +170,12 @@
         "title": "Show Call Stack",
         "category": "Job Browser",
         "icon": "$(list-tree)"
+      },
+      {
+        "command": "jobDebug.debugShownJob",
+        "title": "Debug This Job",
+        "category": "Job Debug",
+        "icon": "$(debug-alt)"
       }
     ],
     "menus": {
@@ -256,6 +262,10 @@
         {
           "command": "jobDebug.browser.showCallStack",
           "when": "false"
+        },
+        {
+          "command": "jobDebug.debugShownJob",
+          "when": "resourceScheme == jobdebug-joblog"
         }
       ],
       "view/item/context": [
@@ -357,9 +367,14 @@
       ],
       "editor/title": [
         {
+          "command": "jobDebug.debugShownJob",
+          "when": "resourceScheme == jobdebug-joblog",
+          "group": "navigation@1"
+        },
+        {
           "command": "jobDebug.refreshJobLog",
           "when": "resourceScheme == jobdebug-joblog",
-          "group": "navigation"
+          "group": "navigation@2"
         }
       ]
     },

@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { registerJobBrowser } from "./browser";
-import { registerJobLog } from "./joblogView";
+import { JOBLOG_SCHEME, registerJobLog } from "./joblogView";
 import { parseJobId } from "./jobs";
 import { C4iConnection, getConnection, onConnectionChange } from "./c4i";
 import { JobDebugger } from "./debugger";
@@ -24,6 +24,15 @@ export function activate(context: vscode.ExtensionContext) {
       const picked = await pickJob(connection, jobDebugger.getRecent(connection), sessions);
       if (!picked) return;
       await jobDebugger.attach(connection, "job" in picked ? picked.job : picked.jobId);
+    }),
+
+    // The bug button of a job log or call stack tab: attach to the job that tab shows.
+    vscode.commands.registerCommand("jobDebug.debugShownJob", async (uri?: vscode.Uri) => {
+      const target = uri ?? vscode.window.activeTextEditor?.document.uri;
+      const jobId = target?.scheme === JOBLOG_SCHEME ? parseJobId(new URLSearchParams(target.query).get("job") ?? "") : undefined;
+      if (!jobId) return;
+      const connection = await requireConnection();
+      if (connection) await jobDebugger.attach(connection, jobId);
     }),
 
     vscode.commands.registerCommand("jobDebug.showJobLog", async () => {
