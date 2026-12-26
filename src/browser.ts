@@ -122,7 +122,9 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
   private readonly places = new Map<string, { at: number; text: string }>();
 
   async resolveTreeItem(item: vscode.TreeItem, node: Node, token: vscode.CancellationToken): Promise<vscode.TreeItem> {
-    if (node.kind !== "job" || !(item.tooltip instanceof vscode.MarkdownString)) return item;
+    // VS Code only lets resolveTreeItem fill a tooltip that getTreeItem left undefined, so the whole tooltip is built here.
+    if (node.kind !== "job" || item.tooltip !== undefined) return item;
+    item.tooltip = jobTooltip(node.job, await this.cachedInquiry(node));
     const cached = this.places.get(node.job.jobId);
     let text = cached && Date.now() - cached.at < 15_000 ? cached.text : undefined;
     if (text === undefined) {
@@ -137,7 +139,7 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
       }
       this.places.set(node.job.jobId, { at: Date.now(), text });
     }
-    if (text) {
+    if (text && item.tooltip instanceof vscode.MarkdownString) {
       item.tooltip.appendMarkdown(`\n\n---\n\nNow in: `);
       item.tooltip.appendText(text);
     }
@@ -176,7 +178,6 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
           ? new vscode.ThemeIcon("warning", new vscode.ThemeColor("list.warningForeground"))
           : job.status === "HLD" ? new vscode.ThemeIcon("debug-pause")
           : new vscode.ThemeIcon(job.type === "INT" ? "terminal" : "server-process");
-        item.tooltip = jobTooltip(job, inquiry);
         item.contextValue = (job.status === "MSGW" ? (inquiry?.source === "QSYSOPR" ? "job_msgw_reply" : "job_msgw")
           : job.status === "HLD" ? "job_held" : "job") + (debugging ? "_debugging" : "");
         return item;

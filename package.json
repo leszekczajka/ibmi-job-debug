@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.3.6-dev.1",
+  "version": "0.3.6-dev.2",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -439,7 +439,7 @@
         "jobDebug.callStackSystemEntries": {
           "type": "boolean",
           "default": false,
-          "description": "Show Call Stack: also list IBM i's own entries (licensed internal code and QSYS programs such as QCMD and QLEAWI)."
+          "description": "Show Call Stack: also list IBM i's own entries (licensed internal code, QSYS programs such as QCMD and QLEAWI) and the program entry procedures the compilers add (_QRNP_PEP_..., _CL_PEP)."
         }
       }
     },

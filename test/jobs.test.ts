@@ -231,6 +231,7 @@ test("end job command", () => {
 
 const stackRows = [
   { THREAD_ID: "1", ORDINAL_POSITION: 1, ENTRY_TYPE: "OPM", PROGRAM_LIBRARY_NAME: "QSYS", PROGRAM_NAME: "QCMD", STATEMENT_IDENTIFIERS: "0000000123" },
+  { THREAD_ID: "1", ORDINAL_POSITION: 1, ENTRY_TYPE: "ILE", PROGRAM_LIBRARY_NAME: "MSYSLAB", PROGRAM_NAME: "SYSTSKNDPC", PROCEDURE_NAME: "_CL_PEP", STATEMENT_IDENTIFIERS: "" },
   { THREAD_ID: "1", ORDINAL_POSITION: 2, ENTRY_TYPE: "ILE", PROGRAM_LIBRARY_NAME: "MSYSLAB", PROGRAM_NAME: "SYSTSKNDPC", MODULE_NAME: "SYSTSKNDPC", PROCEDURE_NAME: "SYSTSKNDPC", STATEMENT_IDENTIFIERS: "0000005900" },
   { THREAD_ID: "1", ORDINAL_POSITION: 3, ENTRY_TYPE: "ILE", PROGRAM_LIBRARY_NAME: "MECALAB", PROGRAM_NAME: "ECANODE0S", MODULE_NAME: "ECANODE0MG", PROCEDURE_NAME: "S_ECANODE0_RUNDFTAPP", STATEMENT_IDENTIFIERS: "0000000356" },
   { THREAD_ID: "1", ORDINAL_POSITION: 4, ENTRY_TYPE: "ILE", PROGRAM_LIBRARY_NAME: "QSYS", PROGRAM_NAME: "QMHSNDPM", STATEMENT_IDENTIFIERS: "" },
@@ -251,8 +252,8 @@ test("call stack text: newest first, system entries hidden unless asked", () => 
   const entries = stackRows.map(rowToStackEntry);
   const text = formatStack("1/A/B", entries, "now", false);
   assert.ok(text.indexOf("ECANODE0S") < text.indexOf("SYSTSKNDPC"), "newest first");
-  assert.doesNotMatch(text, /QCMD|QMHSNDPM|#cfochk/);
-  assert.match(text, /3 IBM i system entries hidden/);
+  assert.doesNotMatch(text, /QCMD|QMHSNDPM|#cfochk|_CL_PEP/);
+  assert.match(text, /4 system entries hidden/);
   assert.match(text, /MECALAB\/ECANODE0S\s+ECANODE0MG\s+S_ECANODE0_RUNDFTAPP\s+356/);
   const all = formatStack("1/A/B", entries, "now", true);
   assert.match(all, /QSYS\/QCMD/);

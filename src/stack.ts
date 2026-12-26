@@ -49,9 +49,15 @@ export function rowToStackEntry(row: Record<string, unknown>): StackEntry {
   };
 }
 
-/** Entries of IBM i itself: licensed internal code, and programs in QSYS (QCMD, QLEAWI, QCLXERR…). */
+/** Program entry procedures the compilers add (_QRNP_PEP_ in RPG, _CL_PEP in CL, _C_pep in C). */
+const PEP = /^(_QRNP_PEP_|_CL_PEP$|_C_pep$|_C_PEP$|_QRNI_)/;
+
+/**
+ * Entries of IBM i itself and of the compilers: licensed internal code, programs in QSYS
+ * (QCMD, QLEAWI, QCLXERR…) and program entry procedures.
+ */
 export function isSystemEntry(e: StackEntry): boolean {
-  return e.type === "LIC" || e.program.startsWith("QSYS/") || (!e.program && !e.procedure);
+  return e.type === "LIC" || e.program.startsWith("QSYS/") || PEP.test(e.procedure) || (!e.program && !e.procedure);
 }
 
 /** Most recent call first: ORDINAL_POSITION counts from the oldest call. */
@@ -75,7 +81,7 @@ export function formatStack(jobId: string, entries: StackEntry[], readAt: string
   const hidden = showSystem ? 0 : entries.filter(isSystemEntry).length;
   out.push(`Call stack  ${jobId}`);
   out.push(`Read ${readAt} · most recent call first` +
-    (hidden ? ` · ${hidden} IBM i system entr${hidden === 1 ? "y" : "ies"} hidden (setting jobDebug.callStackSystemEntries)` : ""));
+    (hidden ? ` · ${hidden} system entr${hidden === 1 ? "y" : "ies"} hidden (setting jobDebug.callStackSystemEntries)` : ""));
   out.push("=".repeat(78));
 
   for (const thread of threads) {
