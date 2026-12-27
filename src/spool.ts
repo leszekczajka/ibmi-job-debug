@@ -67,14 +67,13 @@ export function buildSpoolDataQuery(jobId: string, name: string, number: string,
   };
 }
 
-export function formatSpool(jobId: string, name: string, number: string, lines: string[], readAt: string, limited: boolean): string {
-  const out: string[] = [];
-  out.push(`Spooled file  ${name} #${number}  of job ${jobId}`);
-  out.push(`Read ${readAt} · ${lines.length} line${lines.length === 1 ? "" : "s"}` +
-    (limited ? ` (the first ${lines.length}; setting jobDebug.spoolLines)` : ""));
-  out.push("=".repeat(78));
-  out.push(...lines.map(l => l.replace(/\s+$/, "")));
-  out.push("=".repeat(78));
+/**
+ * The spooled file as it is on IBM i, trailing blanks trimmed. Nothing is added in front, so line numbers
+ * match the spool; a note at the end says when jobDebug.spoolLines cut it short.
+ */
+export function formatSpool(lines: string[], limited: boolean): string {
+  const out = lines.map(l => l.replace(/\s+$/, ""));
+  if (limited) out.push("", `[Job Debug: only the first ${lines.length} lines are shown; raise the setting jobDebug.spoolLines to see more]`);
   return out.join("\n") + "\n";
 }
 

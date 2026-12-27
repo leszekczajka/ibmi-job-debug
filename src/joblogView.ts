@@ -9,6 +9,8 @@ import {
 
 export const JOBLOG_SCHEME = "jobdebug-joblog";
 
+const SPOOL_LANGUAGE = "ibmi-spool";
+
 type Kind = "joblog" | "callstack" | "splf";
 
 /**
@@ -53,7 +55,7 @@ export class JobTextProvider implements vscode.TextDocumentContentProvider {
         const lines = (await connection.runSQL(query.sql, { bindings: query.bindings }))
           .map(r => (r.SPOOLED_DATA === null || r.SPOOLED_DATA === undefined ? "" : String(r.SPOOLED_DATA)));
         const limited = lines.length > limit;
-        return formatSpool(jobId, file, number, limited ? lines.slice(0, limit) : lines, readAt, limited);
+        return formatSpool(limited ? lines.slice(0, limit) : lines, limited);
       } catch (e) {
         return `Spooled file  ${file} #${number}  of job ${jobId}\n\nThe spooled file could not be read (only text spooled files, such as *SCS, can be shown):\n${e instanceof Error ? e.message : String(e)}\n`;
       }
@@ -116,8 +118,9 @@ export function registerJobLog(context: vscode.ExtensionContext): JobTextViews {
     const open = vscode.workspace.textDocuments.find(d => d.uri.toString() === uri.toString());
     if (open) provider.refresh(uri);
     const document = await vscode.workspace.openTextDocument(uri);
-    // Spooled files are shown as they are; the job log and call stack get the log colouring.
-    if (kind !== "splf" && document.languageId !== "log") await vscode.languages.setTextDocumentLanguage(document, "log");
+    // Spooled files get their own language, whose defaults turn off the indent guides that the spool's blanks would draw.
+    const language = kind === "splf" ? SPOOL_LANGUAGE : "log";
+    if (document.languageId !== language) await vscode.languages.setTextDocumentLanguage(document, language);
     const editor = await vscode.window.showTextDocument(document, { preview: false });
     // The job log's newest messages are at its end, as in DSPJOBLOG; the call stack starts with the newest call.
     const at = kind === "joblog" ? new vscode.Position(document.lineCount - 1, 0) : new vscode.Position(0, 0);

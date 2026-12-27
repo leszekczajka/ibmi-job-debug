@@ -277,7 +277,6 @@ test("spool data query and text", () => {
   const q = buildSpoolDataQuery("1/A/B", "QPPGMDMP", "2", 10001);
   assert.equal(count(q.sql), q.bindings.length);
   assert.deepEqual(q.bindings, ["1/A/B", "QPPGMDMP", "2"]);
-  const text = formatSpool("1/A/B", "QPPGMDMP", "2", ["line 1   ", "line 2"], "now", false);
-  assert.match(text, /Spooled file  QPPGMDMP #2  of job 1\/A\/B/);
-  assert.match(text, /\nline 1\nline 2\n/);
+  assert.equal(formatSpool(["line 1   ", "line 2"], false), "line 1\nline 2\n");
+  assert.match(formatSpool(["a"], true), /^a\n\n\[Job Debug: only the first 1 lines are shown; .*jobDebug\.spoolLines.*\]\n$/);
 });
