@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Job Browser: **Show Spooled Files...** lists the job's spooled files and opens the one you pick in an editor tab (text spooled files such as `*SCS`). **Job Debug: Show Spooled Files...** does it for a typed job ID, also of a job that has ended. Setting `jobDebug.spoolLines` (default 10000). The spool is shown as it is on IBM i, with nothing added in front, in its own language *IBM i Spooled File* without indent guides
 - After a `D` or `F` reply (dump), Reply to Message offers **Show Spooled Files**, since the job usually ends and the dump is in its spooled files
