@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.4.1-dev.0",
+  "version": "0.4.1-dev.1",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -412,7 +412,7 @@
         "jobDebug.showAllUsers": {
           "type": "boolean",
           "default": false,
-          "description": "Start the job list with the jobs of all users. When off, the list shows your own jobs (job user or current user) and every job waiting for a reply (MSGW). The list has a button to switch."
+          "description": "Jobs of all users. Attach to Job: the list starts with all users' jobs; when off, it shows your own jobs (job user or current user) and every job waiting for a reply (MSGW), and a button switches. Job Browser: Recently ended lists all users' jobs; when off, only yours. Job Browser filters have their own user criterion."
         },
         "jobDebug.jobTypes": {
           "type": "array",
@@ -435,7 +435,7 @@
             "INT",
             "PJ"
           ],
-          "description": "Job types listed (JOB_TYPE of QSYS2.ACTIVE_JOB_INFO): BCH batch, BCI batch immediate, INT interactive, PJ prestart (e.g. QZDASOINIT running SQL procedures)."
+          "description": "Job types listed in Attach to Job, in the Job Browser filters and in Recently ended (JOB_TYPE): BCH batch, BCI batch immediate, INT interactive, PJ prestart (e.g. QZDASOINIT running SQL procedures, QRWTSRVR)."
         },
         "jobDebug.excludeJobNames": {
           "type": "array",
@@ -451,7 +451,7 @@
             "QB5PHSRV",
             "QSQSRVR"
           ],
-          "description": "Job names never listed: by default the jobs that Code for IBM i, the SSH connection and the debugger itself run."
+          "description": "Job names never listed in Attach to Job, in the Job Browser filters and in Recently ended: by default the jobs that Code for IBM i, the SSH connection and the debugger itself run."
         },
         "jobDebug.recentCount": {
           "type": "integer",
@@ -489,7 +489,7 @@
           "default": 24,
           "minimum": 0,
           "maximum": 720,
-          "description": "Job Browser shows your jobs that ended in this many last hours and left spooled files or a job log behind, in the group Recently ended (all users' jobs with jobDebug.showAllUsers). 0 hides the group."
+          "description": "Job Browser: Recently ended lists the jobs that ended in this many last hours and left spooled files or a job log behind. Which jobs: yours, or all users' with jobDebug.showAllUsers; only the types in jobDebug.jobTypes; none named in jobDebug.excludeJobNames. 0 hides the group."
         }
       }
     },

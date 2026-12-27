@@ -4,7 +4,7 @@ import { JobDebugger } from "./debugger";
 import { fetchInquiry, inquirySummary } from "./inquiry";
 import { DebugSessions } from "./sessions";
 import { JobTextViews } from "./joblogView";
-import { EndedJob, buildEndedQuery, endedInError, rowToEndedJob, shortTime, withoutExcluded } from "./ended";
+import { EndedJob, buildEndedQuery, endedInError, rowToEndedJob, shortTime, applyJobSettings } from "./ended";
 import { buildStackQuery, currentPlace, describePlace, rowToStackEntry } from "./stack";
 import {
   ActiveJob, DEFAULT_FILTERS, Inquiry, JobFilter,
@@ -139,7 +139,9 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
     try {
       const q = buildEndedQuery({ user, hours, limit: MAX_ENDED });
       const jobs = (await connection.runSQL(q.sql, { bindings: q.bindings })).map(rowToEndedJob);
-      return withoutExcluded(jobs, settings.get<string[]>("excludeJobNames", []));
+      return applyJobSettings(jobs,
+        settings.get<string[]>("jobTypes", ["BCH", "BCI", "INT", "PJ"]),
+        settings.get<string[]>("excludeJobNames", []));
     } catch (e) {
       return e instanceof Error ? e.message : String(e);
     }

@@ -75,8 +75,12 @@ export function shortTime(ts: string, today?: string): string {
   return today && t.startsWith(today + " ") ? t.slice(today.length + 1) : t;
 }
 
-/** Drops the jobs whose names are excluded by the setting jobDebug.excludeJobNames. */
-export function withoutExcluded(jobs: EndedJob[], excludeNames: string[]): EndedJob[] {
+/**
+ * Applies the same settings as the job lists: only the job types in jobDebug.jobTypes,
+ * none of the names in jobDebug.excludeJobNames.
+ */
+export function applyJobSettings(jobs: EndedJob[], jobTypes: string[], excludeNames: string[]): EndedJob[] {
+  const types = new Set(jobTypes.map(t => t.trim().toUpperCase()).filter(Boolean));
   const excluded = new Set(excludeNames.map(n => n.trim().toUpperCase()).filter(Boolean));
-  return jobs.filter(j => j.jobId && !excluded.has(j.name.toUpperCase()));
+  return jobs.filter(j => j.jobId && (!types.size || types.has(j.type.toUpperCase())) && !excluded.has(j.name.toUpperCase()));
 }

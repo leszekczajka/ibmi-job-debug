@@ -5,7 +5,7 @@ import {
   criterionValues, formatMessageHelp, groupJobs, moveItem, normalizeReply, parseJobId, rowToInquiry, rowToJob,
 } from "../src/jobs";
 import { buildJobLogQuery, formatJobLog, rowToJobLogMessage } from "../src/joblog";
-import { buildEndedQuery, endedInError, rowToEndedJob, shortTime, withoutExcluded } from "../src/ended";
+import { buildEndedQuery, endedInError, rowToEndedJob, shortTime, applyJobSettings } from "../src/ended";
 import { buildSpoolDataQuery, buildSpoolListQueries, describeSpool, formatSpool, newestSpoolsFirst, rowToSpooledFile } from "../src/spool";
 import { buildStackQuery, currentPlace, describePlace, formatStack, rowToStackEntry } from "../src/stack";
 
@@ -294,5 +294,6 @@ test("recently ended jobs: query, rows, error state, times", () => {
   assert.equal(endedInError({ ...j, completion: "", severity: "0" }), false);
   assert.equal(shortTime(j.ended, "2026-12-27"), "12:04:01");
   assert.equal(shortTime(j.ended, "2026-12-26"), "2026-12-27 12:04:01");
-  assert.equal(withoutExcluded([j, { ...j, name: "QZSHSH" }], ["qzshsh"]).length, 1);
+  assert.equal(applyJobSettings([j, { ...j, name: "QZSHSH" }], ["BCH"], ["qzshsh"]).length, 1);
+  assert.deepEqual(applyJobSettings([j, { ...j, name: "QZDASOINIT", type: "PJ" }], ["BCH", "INT"], []).map(x => x.name), ["SFTDFTJOBD"]);
 });
