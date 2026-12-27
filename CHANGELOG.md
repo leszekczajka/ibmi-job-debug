@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Job Browser: **Show Spooled Files...** lists the job's spooled files and opens the one you pick in an editor tab (text spooled files such as `*SCS`). **Job Debug: Show Spooled Files...** does it for a typed job ID, also of a job that has ended. Setting `jobDebug.spoolLines` (default 10000)
+- After a `D` or `F` reply (dump), Reply to Message offers **Show Spooled Files**, since the job usually ends and the dump is in its spooled files
+
 ## 0.3.7
 
 - **Debug This Job** button (bug icon) in the job log and call stack tabs: attaches the debugger to the job the tab shows

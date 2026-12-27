@@ -316,7 +316,7 @@ export function registerJobBrowser(
 
     vscode.commands.registerCommand("jobDebug.browser.reply", (node?: JobNode) => withConnection(async connection => {
       if (node?.kind !== "job") return;
-      if (await replyToJob(connection, node.job)) browser.refresh();
+      if (await replyToJob(connection, node.job, views)) browser.refresh();
     })),
 
     vscode.commands.registerCommand("jobDebug.browser.stopDebugging", async (node?: JobNode) => {
@@ -326,6 +326,10 @@ export function registerJobBrowser(
 
     vscode.commands.registerCommand("jobDebug.browser.showJobLog", async (node?: JobNode) => {
       if (node?.kind === "job") await views.showJobLog(node.job.jobId);
+    }),
+
+    vscode.commands.registerCommand("jobDebug.browser.showSpooledFiles", async (node?: JobNode) => {
+      if (node?.kind === "job") await views.showSpooledFiles(node.job.jobId);
     }),
 
     vscode.commands.registerCommand("jobDebug.browser.showCallStack", async (node?: JobNode) => {
@@ -388,7 +392,7 @@ function replyPlaceholder(replies: string[]): string {
 }
 
 /** Shows the message a job waits on and sends the reply the user types. Returns whether a reply was sent. */
-async function replyToJob(connection: C4iConnection, job: ActiveJob): Promise<boolean> {
+async function replyToJob(connection: C4iConnection, job: ActiveJob, views: JobTextViews): Promise<boolean> {
   // Read it again: the job may have been answered since the list was loaded.
   const inquiry = await fetchInquiry(connection, job.jobId);
   if (!inquiry) {
@@ -425,7 +429,15 @@ async function replyToJob(connection: C4iConnection, job: ActiveJob): Promise<bo
 
   try {
     await runCL(connection, buildReplyCommand(inquiry, reply));
-    vscode.window.showInformationMessage(`Job Debug: reply "${reply}" sent to ${inquiry.id} of ${job.jobId}.`);
+    if (/^[DF]$/i.test(reply)) {
+      // A dump reply writes the dump to a spooled file, and the job usually ends: offer the way to it now.
+      void vscode.window.showInformationMessage(
+        `Job Debug: reply "${reply}" sent to ${inquiry.id} of ${job.jobId}. The dump goes to a spooled file of the job.`,
+        "Show Spooled Files",
+      ).then(choice => (choice ? views.showSpooledFiles(job.jobId) : undefined));
+    } else {
+      vscode.window.showInformationMessage(`Job Debug: reply "${reply}" sent to ${inquiry.id} of ${job.jobId}.`);
+    }
     return true;
   } catch (e) {
     vscode.window.showErrorMessage(`Job Debug: the reply was not sent. ${e instanceof Error ? e.message : String(e)}`);

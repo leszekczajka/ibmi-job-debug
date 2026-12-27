@@ -47,6 +47,19 @@ export function activate(context: vscode.ExtensionContext) {
       if (jobId) await views.showJobLog(jobId);
     }),
 
+    vscode.commands.registerCommand("jobDebug.showSpooledFiles", async () => {
+      const connection = await requireConnection();
+      if (!connection) return;
+      const typed = await vscode.window.showInputBox({
+        title: "Show Spooled Files",
+        prompt: "Job ID (number/user/name), also of a job that has ended",
+        placeHolder: "e.g. 282168/BATCHUSR/MYJOB",
+        validateInput: v => (parseJobId(v) ? undefined : "Type the job ID as number/user/name"),
+      });
+      const jobId = typed && parseJobId(typed);
+      if (jobId) await views.showSpooledFiles(jobId);
+    }),
+
     vscode.commands.registerCommand("jobDebug.forgetPassword", async () => {
       const connection = await requireConnection();
       if (!connection) return;

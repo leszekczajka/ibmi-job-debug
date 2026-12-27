@@ -5,6 +5,7 @@ import {
   criterionValues, formatMessageHelp, groupJobs, moveItem, normalizeReply, parseJobId, rowToInquiry, rowToJob,
 } from "../src/jobs";
 import { buildJobLogQuery, formatJobLog, rowToJobLogMessage } from "../src/joblog";
+import { buildSpoolDataQuery, buildSpoolListQueries, describeSpool, formatSpool, newestSpoolsFirst, rowToSpooledFile } from "../src/spool";
 import { buildStackQuery, currentPlace, describePlace, formatStack, rowToStackEntry } from "../src/stack";
 
 const job = (id: string, status = "DEQW", currentUser?: string): ActiveJob => {
@@ -258,4 +259,25 @@ test("call stack text: newest first, system entries hidden unless asked", () => 
   const all = formatStack("1/A/B", entries, "now", true);
   assert.match(all, /QSYS\/QCMD/);
   assert.match(all, /#cfochk/);
+});
+
+test("spool list: one job first, all output queues as fallback; both column namings", () => {
+  const qs = buildSpoolListQueries("244388/LB_ECA/ECA_APM_ND");
+  assert.match(qs[0].sql, /SPOOLED_FILE_INFO\(JOB_NAME => \?\)/);
+  assert.match(qs[1].sql, /OUTPUT_QUEUE_ENTRIES WHERE JOB_NAME = \?/);
+  const a = rowToSpooledFile({ SPOOLED_FILE_NAME: "QPPGMDMP", SPOOLED_FILE_NUMBER: 2, TOTAL_PAGES: 3, CREATION_TIMESTAMP: "2026-12-27 12:04:01.123", OUTPUT_QUEUE_LIBRARY: "QUSRSYS", OUTPUT_QUEUE: "QEZDEBUG" });
+  const b = rowToSpooledFile({ SPOOLED_FILE_NAME: "QPJOBLOG", FILE_NUMBER: 3, TOTAL_PAGES: 1, CREATE_TIMESTAMP: "2026-12-27 12:04:05.000", OUTPUT_QUEUE_LIBRARY_NAME: "QUSRSYS", OUTPUT_QUEUE_NAME: "QEZJOBLOG", USER_DATA: "ECA_APM_ND", STATUS: "READY" });
+  assert.equal(a.number, "2");
+  assert.equal(a.outputQueue, "QUSRSYS/QEZDEBUG");
+  assert.deepEqual(newestSpoolsFirst([a, b]).map(f => f.name), ["QPJOBLOG", "QPPGMDMP"]);
+  assert.deepEqual(describeSpool(a), { label: "QPPGMDMP", description: "#2 · 3 pages · 2026-12-27 12:04:01", detail: "QUSRSYS/QEZDEBUG" });
+});
+
+test("spool data query and text", () => {
+  const q = buildSpoolDataQuery("1/A/B", "QPPGMDMP", "2", 10001);
+  assert.equal(count(q.sql), q.bindings.length);
+  assert.deepEqual(q.bindings, ["1/A/B", "QPPGMDMP", "2"]);
+  const text = formatSpool("1/A/B", "QPPGMDMP", "2", ["line 1   ", "line 2"], "now", false);
+  assert.match(text, /Spooled file  QPPGMDMP #2  of job 1\/A\/B/);
+  assert.match(text, /\nline 1\nline 2\n/);
 });

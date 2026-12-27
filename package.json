@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.3.7",
+  "version": "0.3.8-dev.0",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -176,6 +176,18 @@
         "title": "Debug This Job",
         "category": "Job Debug",
         "icon": "$(debug-alt)"
+      },
+      {
+        "command": "jobDebug.showSpooledFiles",
+        "title": "Show Spooled Files...",
+        "category": "Job Debug",
+        "enablement": "code-for-ibmi:connected"
+      },
+      {
+        "command": "jobDebug.browser.showSpooledFiles",
+        "title": "Show Spooled Files...",
+        "category": "Job Browser",
+        "icon": "$(files)"
       }
     ],
     "menus": {
@@ -266,6 +278,10 @@
         {
           "command": "jobDebug.debugShownJob",
           "when": "resourceScheme == jobdebug-joblog"
+        },
+        {
+          "command": "jobDebug.browser.showSpooledFiles",
+          "when": "false"
         }
       ],
       "view/item/context": [
@@ -343,6 +359,11 @@
           "command": "jobDebug.browser.showCallStack",
           "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
           "group": "1_job@4"
+        },
+        {
+          "command": "jobDebug.browser.showSpooledFiles",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
+          "group": "1_job@5"
         },
         {
           "command": "jobDebug.browser.hold",
@@ -455,6 +476,13 @@
           "type": "boolean",
           "default": false,
           "description": "Show Call Stack: also list IBM i's own entries (licensed internal code, QSYS programs such as QCMD and QLEAWI) and the program entry procedures the compilers add (_QRNP_PEP_..., _CL_PEP)."
+        },
+        "jobDebug.spoolLines": {
+          "type": "integer",
+          "default": 10000,
+          "minimum": 1,
+          "maximum": 200000,
+          "description": "How many lines of a spooled file Show Spooled Files reads."
         }
       }
     },
