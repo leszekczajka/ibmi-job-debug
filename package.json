@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.4.0",
+  "version": "0.4.1-dev.0",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -352,7 +352,7 @@
         },
         {
           "command": "jobDebug.browser.showJobLog",
-          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^(job|ended_job)/",
           "group": "1_job@3"
         },
         {
@@ -362,7 +362,7 @@
         },
         {
           "command": "jobDebug.browser.showSpooledFiles",
-          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^(job|ended_job)/",
           "group": "1_job@5"
         },
         {
@@ -382,7 +382,7 @@
         },
         {
           "command": "jobDebug.browser.copyJobId",
-          "when": "view == jobDebug.jobBrowser && viewItem =~ /^job/",
+          "when": "view == jobDebug.jobBrowser && viewItem =~ /^(job|ended_job)/",
           "group": "9_copy@1"
         }
       ],
@@ -483,6 +483,13 @@
           "minimum": 1,
           "maximum": 200000,
           "description": "How many lines of a spooled file Show Spooled Files reads."
+        },
+        "jobDebug.endedJobsHours": {
+          "type": "integer",
+          "default": 24,
+          "minimum": 0,
+          "maximum": 720,
+          "description": "Job Browser shows your jobs that ended in this many last hours and left spooled files or a job log behind, in the group Recently ended (all users' jobs with jobDebug.showAllUsers). 0 hides the group."
         }
       }
     },

@@ -5,6 +5,7 @@ import {
   criterionValues, formatMessageHelp, groupJobs, moveItem, normalizeReply, parseJobId, rowToInquiry, rowToJob,
 } from "../src/jobs";
 import { buildJobLogQuery, formatJobLog, rowToJobLogMessage } from "../src/joblog";
+import { buildEndedQuery, endedInError, rowToEndedJob, shortTime, withoutExcluded } from "../src/ended";
 import { buildSpoolDataQuery, buildSpoolListQueries, describeSpool, formatSpool, newestSpoolsFirst, rowToSpooledFile } from "../src/spool";
 import { buildStackQuery, currentPlace, describePlace, formatStack, rowToStackEntry } from "../src/stack";
 
@@ -279,4 +280,19 @@ test("spool data query and text", () => {
   assert.deepEqual(q.bindings, ["1/A/B", "QPPGMDMP", "2"]);
   assert.equal(formatSpool(["line 1   ", "line 2"], false), "line 1\nline 2\n");
   assert.match(formatSpool(["a"], true), /^a\n\n\[Job Debug: only the first 1 lines are shown; .*jobDebug\.spoolLines.*\]\n$/);
+});
+
+test("recently ended jobs: query, rows, error state, times", () => {
+  const q = buildEndedQuery({ user: "PG_DP0326", hours: 24, limit: 50 });
+  assert.equal(count(q.sql), q.bindings.length);
+  assert.match(q.sql, /JOB_STATUS_FILTER => '\*OUTQ'/);
+  assert.match(q.sql, /ORDER BY JOB_END_TIME DESC/);
+  const j = rowToEndedJob({ JOB_NAME: "289470/PG_DP0326/SFTDFTJOBD", JOB_TYPE: "BCH", JOB_END_TIME: "2026-12-27 12:04:01.123456", COMPLETION_STATUS: "ABNORMAL", JOB_END_SEVERITY: 40 });
+  assert.deepEqual([j.number, j.user, j.name, j.severity], ["289470", "PG_DP0326", "SFTDFTJOBD", "40"]);
+  assert.equal(endedInError(j), true);
+  assert.equal(endedInError({ ...j, completion: "NORMAL" }), false);
+  assert.equal(endedInError({ ...j, completion: "", severity: "0" }), false);
+  assert.equal(shortTime(j.ended, "2026-12-27"), "12:04:01");
+  assert.equal(shortTime(j.ended, "2026-12-26"), "2026-12-27 12:04:01");
+  assert.equal(withoutExcluded([j, { ...j, name: "QZSHSH" }], ["qzshsh"]).length, 1);
 });

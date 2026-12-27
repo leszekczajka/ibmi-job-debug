@@ -94,6 +94,8 @@ export interface JobTextViews {
   showCallStack(jobId: string): Promise<void>;
   /** Lists the job's spooled files (also of a job that has ended) and opens the one picked. */
   showSpooledFiles(jobId: string): Promise<void>;
+  /** The job log of a job that has ended: its QPJOBLOG spooled file, or the job log if it is still pending. */
+  showEndedJobLog(jobId: string): Promise<void>;
 }
 
 async function listSpooledFiles(jobId: string): Promise<SpooledFile[] | string> {
@@ -163,7 +165,15 @@ export function registerJobLog(context: vscode.ExtensionContext): JobTextViews {
     if (file) await show(jobId, "splf", { name: file.name, number: file.number });
   };
 
+  const showEndedJobLog = async (jobId: string) => {
+    const files = await listSpooledFiles(jobId);
+    const log = Array.isArray(files) ? files.find(f => f.name.toUpperCase() === "QPJOBLOG") : undefined;
+    if (log) await show(jobId, "splf", { name: log.name, number: log.number });
+    else await show(jobId, "joblog"); // Not written yet (job log pending), so it is still readable as messages.
+  };
+
   return {
+    showEndedJobLog,
     showJobLog: jobId => show(jobId, "joblog"),
     showCallStack: jobId => show(jobId, "callstack"),
     showSpooledFiles,

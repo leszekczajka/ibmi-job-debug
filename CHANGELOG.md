@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Job Browser: **Recently ended** group lists your jobs that ended in the last hours (setting `jobDebug.endedJobsHours`, default 24, 0 hides it) and left spooled files or a job log behind; a red icon marks a job that ended in error, and the tooltip shows its times and end status. Show Job Log opens the QPJOBLOG spooled file, Show Spooled Files... and Copy Job ID work there too
+
 ## 0.4.0
 
 - Job Browser: **Show Spooled Files...** lists the job's spooled files and opens the one you pick in an editor tab (text spooled files such as `*SCS`). **Job Debug: Show Spooled Files...** does it for a typed job ID, also of a job that has ended. Setting `jobDebug.spoolLines` (default 10000). The spool is shown as it is on IBM i, with nothing added in front, in its own language *IBM i Spooled File* without indent guides

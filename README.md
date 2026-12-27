@@ -41,6 +41,7 @@ A **Job Browser** view in the IBM i side bar (with Object Browser) lists active 
 - **Reply to Message...** (reply icon, jobs in MSGW whose message is in QSYSOPR): shows the message with its help text, asks for the reply, asks you to confirm and sends it (`SNDRPY`)
 - **Show Job Log** opens the job's log in an editor tab, oldest first like DSPJOBLOG: commands the job ran, and for errors, inquiries and diagnostics the full help text (cause, recovery, possible replies). **Refresh** in the tab reads it again; **Job Debug: Show Job Log...** opens it for a typed job ID
 - **Show Call Stack** opens the job's call stack in an editor tab, most recent call first, by thread: program, module, procedure and statement. IBM i's own entries (QSYS programs, licensed internal code) and compiler entry procedures (`_QRNP_PEP_…`, `_CL_PEP`) are hidden unless you turn on `jobDebug.callStackSystemEntries`. A job's tooltip also shows where its programs are now (`Now in: …`)
+- **Recently ended** (below the filters) lists your jobs that ended in the last 24 hours and left spooled files or a job log behind, newest first, with a red icon for those that ended in error. The tooltip has the start and end times and how the job ended. **Show Job Log** opens the job's QPJOBLOG spooled file (or the job log, while it is still pending), and **Show Spooled Files...** lists the rest. A job that ended without leaving anything behind can't be listed
 - **Show Spooled Files...** lists the job's spooled files (name, number, pages, created, output queue) and opens the one you pick in an editor tab. It also works for a job that has ended: **Job Debug: Show Spooled Files...** takes a typed job ID. After you answer a message with `D` or `F` (dump), Job Debug offers to show the job's spooled files, where the dump is. Text spooled files (such as `*SCS`) can be shown
 - Job log and call stack tabs have a **Debug This Job** button (bug icon) next to **Refresh**: it attaches the debugger to the job the tab shows
 - **Hold Job** / **Release Job** in a job's context menu (`HLDJOB` / `RLSJOB`, after a confirmation); held jobs have a pause icon
@@ -66,6 +67,7 @@ Filters are kept per system in VS Code, not on the IBM i.
 | `jobDebug.excludeJobNames` | Code for IBM i, SSH and debugger jobs | Job names never listed |
 | `jobDebug.recentCount` | `10` | Recently debugged jobs remembered per system and shown first (0 = off) |
 | `jobDebug.callStackSystemEntries` | `false` | Show Call Stack also lists IBM i's own entries |
+| `jobDebug.endedJobsHours` | `24` | How many last hours Recently ended covers; `0` hides it. With `jobDebug.showAllUsers` it lists all users' jobs |
 | `jobDebug.spoolLines` | `10000` | How many lines of a spooled file are read |
 | `jobDebug.jobLogMessages` | `500` | How many of a job's newest messages Show Job Log reads |
 | `jobDebug.rememberPassword` | `true` | When access to the connection password is denied: keep the typed password in secret storage; when off it is asked once per session |

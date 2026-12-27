@@ -4,6 +4,7 @@ import { JobDebugger } from "./debugger";
 import { fetchInquiry, inquirySummary } from "./inquiry";
 import { DebugSessions } from "./sessions";
 import { JobTextViews } from "./joblogView";
+import { EndedJob, buildEndedQuery, endedInError, rowToEndedJob, shortTime, withoutExcluded } from "./ended";
 import { buildStackQuery, currentPlace, describePlace, rowToStackEntry } from "./stack";
 import {
   ActiveJob, DEFAULT_FILTERS, Inquiry, JobFilter,
@@ -14,12 +15,17 @@ export const VIEW_ID = "jobDebug.jobBrowser";
 const FILTERS_KEY = "jobDebug.filters:";
 const FILTER_MIME = "application/vnd.code.tree.jobdebug.jobbrowser.filter";
 const MAX_INQUIRIES = 25;
+const MAX_ENDED = 50;
 
 interface FilterNode { kind: "filter"; index: number; filter: JobFilter }
 interface SubsystemNode { kind: "subsystem"; filterIndex: number; name: string; jobs: ActiveJob[] }
 interface JobNode { kind: "job"; filterIndex: number; job: ActiveJob }
 interface MessageNode { kind: "message"; text: string; icon: string }
-type Node = FilterNode | SubsystemNode | JobNode | MessageNode;
+interface EndedGroupNode { kind: "endedGroup"; hours: number }
+interface EndedJobNode { kind: "endedJob"; job: EndedJob }
+type Node = FilterNode | SubsystemNode | JobNode | MessageNode | EndedGroupNode | EndedJobNode;
+/** The nodes whose commands need only the job ID (job log, spooled files, copy). */
+type AnyJobNode = JobNode | EndedJobNode;
 
 interface FilterResult {
   jobs: ActiveJob[];
@@ -33,11 +39,14 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
   readonly onDidChangeTreeData = this.changed.event;
   /** Jobs per filter index, loaded when the filter is expanded; cleared on refresh. */
   private readonly results = new Map<number, Promise<FilterResult>>();
+  /** Recently ended jobs, loaded when the group is expanded; cleared on refresh. */
+  private ended?: Promise<EndedJob[] | string>;
 
   constructor(private readonly context: vscode.ExtensionContext, private readonly sessions: DebugSessions) {}
 
   refresh() {
     this.results.clear();
+    this.ended = undefined;
     this.changed.fire(undefined);
   }
 
@@ -68,7 +77,18 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
     if (!connection) return [];
 
     if (!node) {
-      return this.getFilters(connection).map((filter, index) => ({ kind: "filter", index, filter }));
+      const nodes: Node[] = this.getFilters(connection).map((filter, index) => ({ kind: "filter", index, filter }));
+      const hours = endedJobsHours();
+      if (hours > 0) nodes.push({ kind: "endedGroup", hours });
+      return nodes;
+    }
+
+    if (node.kind === "endedGroup") {
+      this.ended ??= this.queryEnded(connection, node.hours);
+      const jobs = await this.ended;
+      if (typeof jobs === "string") return [{ kind: "message", text: jobs, icon: "error" }];
+      if (!jobs.length) return [{ kind: "message", text: `No jobs ended in the last ${node.hours} h`, icon: "info" }];
+      return jobs.map(job => ({ kind: "endedJob", job }));
     }
 
     if (node.kind === "filter") {
@@ -110,6 +130,18 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
       return { jobs, inquiries };
     } catch (e) {
       return { jobs: [], inquiries: new Map(), error: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  private async queryEnded(connection: C4iConnection, hours: number): Promise<EndedJob[] | string> {
+    const settings = vscode.workspace.getConfiguration("jobDebug");
+    const user = settings.get<boolean>("showAllUsers", false) ? "*ALL" : connection.currentUser.toUpperCase();
+    try {
+      const q = buildEndedQuery({ user, hours, limit: MAX_ENDED });
+      const jobs = (await connection.runSQL(q.sql, { bindings: q.bindings })).map(rowToEndedJob);
+      return withoutExcluded(jobs, settings.get<string[]>("excludeJobNames", []));
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
     }
   }
 
@@ -182,6 +214,28 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
           : job.status === "HLD" ? "job_held" : "job") + (debugging ? "_debugging" : "");
         return item;
       }
+      case "endedGroup": {
+        const item = new vscode.TreeItem("Recently ended", vscode.TreeItemCollapsibleState.Collapsed);
+        item.id = "ended";
+        item.iconPath = new vscode.ThemeIcon("history");
+        const jobs = this.ended && await this.ended;
+        item.description = `last ${node.hours} h` + (Array.isArray(jobs) ? ` · ${jobs.length} ${jobs.length === 1 ? "job" : "jobs"}` : "");
+        item.tooltip = "Jobs that ended in the last hours and left spooled files or a job log behind (setting jobDebug.endedJobsHours).";
+        item.contextValue = "endedGroup";
+        return item;
+      }
+      case "endedJob": {
+        const job = node.job;
+        const error = endedInError(job);
+        const item = new vscode.TreeItem(job.name, vscode.TreeItemCollapsibleState.None);
+        item.id = `ended:${job.jobId}`;
+        item.description = `${job.user}  ${job.number}  ${shortTime(job.ended, todayString())}` + (error ? "  ended in error" : "");
+        item.iconPath = error ? new vscode.ThemeIcon("error", new vscode.ThemeColor("errorForeground"))
+          : new vscode.ThemeIcon("pass", new vscode.ThemeColor("testing.iconPassed"));
+        item.tooltip = endedTooltip(job);
+        item.contextValue = "ended_job";
+        return item;
+      }
       case "message": {
         const item = new vscode.TreeItem(node.text, vscode.TreeItemCollapsibleState.None);
         item.iconPath = new vscode.ThemeIcon(node.icon);
@@ -211,6 +265,32 @@ function describeFilter(filter: JobFilter): string {
   return parts.join(" · ") || "all jobs";
 }
 
+function todayString(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function endedJobsHours(): number {
+  const hours = vscode.workspace.getConfiguration("jobDebug").get<number>("endedJobsHours", 24);
+  return Math.max(0, Math.min(720, Math.floor(hours)));
+}
+
+function endedTooltip(job: EndedJob): vscode.MarkdownString {
+  const md = new vscode.MarkdownString(undefined, true);
+  md.appendMarkdown(`**${job.jobId}**\n\n`);
+  md.appendMarkdown(endedInError(job) ? "$(error) Ended in error" : "$(pass) Ended normally");
+  const details = [job.completion && `completion ${job.completion}`, job.severity && `end severity ${job.severity}`].filter(Boolean);
+  if (details.length) md.appendText(` (${details.join(", ")})`);
+  md.appendMarkdown("\n\n");
+  if (job.reason) { md.appendText(`End reason: ${job.reason}`); md.appendMarkdown("\n\n"); }
+  md.appendText(`Type: ${job.type || "-"} · Subsystem: ${job.subsystem || "-"}`);
+  md.appendMarkdown("\n\n");
+  if (job.entered) { md.appendText(`Entered: ${shortTime(job.entered)}`); md.appendMarkdown("\n\n"); }
+  if (job.started) { md.appendText(`Started: ${shortTime(job.started)}`); md.appendMarkdown("\n\n"); }
+  if (job.ended) md.appendText(`Ended: ${shortTime(job.ended)}`);
+  return md;
+}
+
 function jobTooltip(job: ActiveJob, inquiry: Inquiry | undefined): vscode.MarkdownString {
   const md = new vscode.MarkdownString(undefined, true);
   md.appendMarkdown(`**${job.jobId}**\n\n`);
@@ -234,6 +314,9 @@ export function registerJobBrowser(
 ) {
   const browser = new JobBrowser(context, jobDebugger.sessions);
   context.subscriptions.push(jobDebugger.sessions.onDidChange(() => browser.redraw()));
+  context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(e => {
+    if (["endedJobsHours", "showAllUsers", "jobTypes", "excludeJobNames"].some(k => e.affectsConfiguration(`jobDebug.${k}`))) browser.refresh();
+  }));
   // Filters can be reordered by dragging one onto another (it goes before it) or onto empty space (it goes last).
   const dragAndDropController: vscode.TreeDragAndDropController<Node> = {
     dragMimeTypes: [FILTER_MIME],
@@ -324,12 +407,13 @@ export function registerJobBrowser(
       if (session) await vscode.debug.stopDebugging(session);
     }),
 
-    vscode.commands.registerCommand("jobDebug.browser.showJobLog", async (node?: JobNode) => {
+    vscode.commands.registerCommand("jobDebug.browser.showJobLog", async (node?: AnyJobNode) => {
       if (node?.kind === "job") await views.showJobLog(node.job.jobId);
+      else if (node?.kind === "endedJob") await views.showEndedJobLog(node.job.jobId);
     }),
 
-    vscode.commands.registerCommand("jobDebug.browser.showSpooledFiles", async (node?: JobNode) => {
-      if (node?.kind === "job") await views.showSpooledFiles(node.job.jobId);
+    vscode.commands.registerCommand("jobDebug.browser.showSpooledFiles", async (node?: AnyJobNode) => {
+      if (node?.kind === "job" || node?.kind === "endedJob") await views.showSpooledFiles(node.job.jobId);
     }),
 
     vscode.commands.registerCommand("jobDebug.browser.showCallStack", async (node?: JobNode) => {
@@ -348,8 +432,8 @@ export function registerJobBrowser(
       if (node?.kind === "job" && await endJob(connection, node.job, !!jobDebugger.sessions.get(node.job.jobId))) browser.refresh();
     })),
 
-    vscode.commands.registerCommand("jobDebug.browser.copyJobId", async (node?: JobNode) => {
-      if (node?.kind === "job") await vscode.env.clipboard.writeText(node.job.jobId);
+    vscode.commands.registerCommand("jobDebug.browser.copyJobId", async (node?: AnyJobNode) => {
+      if (node?.kind === "job" || node?.kind === "endedJob") await vscode.env.clipboard.writeText(node.job.jobId);
     }),
   );
 
