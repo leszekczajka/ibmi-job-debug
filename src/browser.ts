@@ -21,7 +21,7 @@ interface FilterNode { kind: "filter"; index: number; filter: JobFilter }
 interface SubsystemNode { kind: "subsystem"; filterIndex: number; name: string; jobs: ActiveJob[] }
 interface JobNode { kind: "job"; filterIndex: number; job: ActiveJob }
 interface MessageNode { kind: "message"; text: string; icon: string }
-interface EndedGroupNode { kind: "endedGroup"; hours: number }
+interface EndedGroupNode { kind: "endedGroup"; hours: number; user: string }
 interface EndedJobNode { kind: "endedJob"; job: EndedJob }
 type Node = FilterNode | SubsystemNode | JobNode | MessageNode | EndedGroupNode | EndedJobNode;
 /** The nodes whose commands need only the job ID (job log, spooled files, copy). */
@@ -79,15 +79,18 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
     if (!node) {
       const nodes: Node[] = this.getFilters(connection).map((filter, index) => ({ kind: "filter", index, filter }));
       const hours = endedJobsHours();
-      if (hours > 0) nodes.push({ kind: "endedGroup", hours });
+      if (hours > 0) nodes.push({ kind: "endedGroup", hours, user: endedJobsUser(connection) });
       return nodes;
     }
 
     if (node.kind === "endedGroup") {
-      this.ended ??= this.queryEnded(connection, node.hours);
+      this.ended ??= this.queryEnded(connection, node.hours, node.user);
       const jobs = await this.ended;
       if (typeof jobs === "string") return [{ kind: "message", text: jobs, icon: "error" }];
-      if (!jobs.length) return [{ kind: "message", text: `No jobs ended in the last ${node.hours} h`, icon: "info" }];
+      if (!jobs.length) {
+        const whose = node.user === "*ALL" ? "No jobs" : `None of your jobs (user ${node.user})`;
+        return [{ kind: "message", text: `${whose} ended in the last ${node.hours} h`, icon: "info" }];
+      }
       return jobs.map(job => ({ kind: "endedJob", job }));
     }
 
@@ -133,9 +136,8 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
     }
   }
 
-  private async queryEnded(connection: C4iConnection, hours: number): Promise<EndedJob[] | string> {
+  private async queryEnded(connection: C4iConnection, hours: number, user: string): Promise<EndedJob[] | string> {
     const settings = vscode.workspace.getConfiguration("jobDebug");
-    const user = settings.get<boolean>("showAllUsers", false) ? "*ALL" : connection.currentUser.toUpperCase();
     try {
       const q = buildEndedQuery({ user, hours, limit: MAX_ENDED });
       const jobs = (await connection.runSQL(q.sql, { bindings: q.bindings })).map(rowToEndedJob);
@@ -221,8 +223,12 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
         item.id = "ended";
         item.iconPath = new vscode.ThemeIcon("history");
         const jobs = this.ended && await this.ended;
-        item.description = `last ${node.hours} h` + (Array.isArray(jobs) ? ` · ${jobs.length} ${jobs.length === 1 ? "job" : "jobs"}` : "");
-        item.tooltip = "Jobs that ended in the last hours and left spooled files or a job log behind (setting jobDebug.endedJobsHours).";
+        const whose = node.user === "*ALL" ? "all users" : node.user;
+        item.description = `${whose} · last ${node.hours} h` + (Array.isArray(jobs) ? ` · ${jobs.length} ${jobs.length === 1 ? "job" : "jobs"}` : "");
+        item.tooltip = new vscode.MarkdownString(
+          (node.user === "*ALL" ? "Jobs of **all users**" : `Your jobs: job user **${node.user}**`) +
+          ` that ended in the last ${node.hours} hours and left spooled files or a job log behind.\n\n` +
+          "Settings: `jobDebug.showAllUsers` (all users' jobs), `jobDebug.endedJobsHours`, `jobDebug.jobTypes`, `jobDebug.excludeJobNames`.");
         item.contextValue = "endedGroup";
         return item;
       }
@@ -270,6 +276,11 @@ function describeFilter(filter: JobFilter): string {
 function todayString(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Whose ended jobs are listed: the connected user's, or "*ALL" with jobDebug.showAllUsers. */
+function endedJobsUser(connection: C4iConnection): string {
+  return vscode.workspace.getConfiguration("jobDebug").get<boolean>("showAllUsers", false) ? "*ALL" : connection.currentUser.toUpperCase();
 }
 
 function endedJobsHours(): number {

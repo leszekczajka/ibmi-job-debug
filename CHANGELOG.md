@@ -4,6 +4,7 @@
 
 - Job Browser: **Recently ended** group lists your jobs that ended in the last hours (setting `jobDebug.endedJobsHours`, default 24, 0 hides it) and left spooled files or a job log behind; a red icon marks a job that ended in error, and the tooltip shows its times and end status. Show Job Log opens the QPJOBLOG spooled file, Show Spooled Files... and Copy Job ID work there too
 - The settings `jobDebug.showAllUsers`, `jobDebug.jobTypes` and `jobDebug.excludeJobNames` also decide which ended jobs are listed; their descriptions say where each one applies
+- Recently ended says whose jobs it lists (your user or all users) in its description, its tooltip and when it is empty
 
 ## 0.4.0
 
