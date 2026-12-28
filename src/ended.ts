@@ -17,7 +17,6 @@ export interface EndedJob {
   ended: string;
   /** NORMAL or ABNORMAL, as COMPLETION_STATUS gives it ("" when unknown). */
   completion: string;
-  severity: string;
   reason: string;
 }
 
@@ -57,16 +56,18 @@ export function rowToEndedJob(row: Record<string, unknown>): EndedJob {
     started: pick(row, "JOB_ACTIVE_TIME"),
     ended: pick(row, "JOB_END_TIME"),
     completion: pick(row, "COMPLETION_STATUS").toUpperCase(),
-    severity: pick(row, "JOB_END_SEVERITY"),
     reason: pick(row, "JOB_END_REASON"),
   };
 }
 
-/** Whether the job ended in error: COMPLETION_STATUS ABNORMAL, or an end severity of 30 or more. */
-export function endedInError(job: EndedJob): boolean {
-  if (job.completion) return job.completion !== "NORMAL";
-  const sev = Number(job.severity);
-  return Number.isFinite(sev) && sev >= 30;
+/**
+ * How the job ended, from COMPLETION_STATUS ("unknown" when the system does not give it).
+ * JOB_END_SEVERITY is not used: it is the job's ENDSEV attribute (the severity that would end it), not a result.
+ */
+export function endState(job: EndedJob): "normal" | "error" | "unknown" {
+  if (job.completion === "NORMAL") return "normal";
+  if (job.completion === "ABNORMAL") return "error";
+  return "unknown";
 }
 
 /** "2026-12-27 12:04:01.123456" → "2026-12-27 12:04:01"; the date is left out when it is today's. */

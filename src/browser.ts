@@ -4,7 +4,7 @@ import { JobDebugger } from "./debugger";
 import { fetchInquiry, inquirySummary } from "./inquiry";
 import { DebugSessions } from "./sessions";
 import { JobTextViews } from "./joblogView";
-import { EndedJob, buildEndedQuery, endedInError, rowToEndedJob, shortTime, applyJobSettings } from "./ended";
+import { EndedJob, buildEndedQuery, endState, rowToEndedJob, shortTime, applyJobSettings } from "./ended";
 import { buildStackQuery, currentPlace, describePlace, rowToStackEntry } from "./stack";
 import {
   ActiveJob, DEFAULT_FILTERS, Inquiry, JobFilter,
@@ -41,6 +41,7 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
   private readonly results = new Map<number, Promise<FilterResult>>();
   /** Recently ended jobs, loaded when the group is expanded; cleared on refresh. */
   private ended?: Promise<EndedJob[] | string>;
+  private endedGroup?: EndedGroupNode;
 
   constructor(private readonly context: vscode.ExtensionContext, private readonly sessions: DebugSessions) {}
 
@@ -79,12 +80,19 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
     if (!node) {
       const nodes: Node[] = this.getFilters(connection).map((filter, index) => ({ kind: "filter", index, filter }));
       const hours = endedJobsHours();
-      if (hours > 0) nodes.push({ kind: "endedGroup", hours, user: endedJobsUser(connection) });
+      if (hours > 0) {
+        this.endedGroup = { kind: "endedGroup", hours, user: endedJobsUser(connection) };
+        nodes.push(this.endedGroup);
+      }
       return nodes;
     }
 
     if (node.kind === "endedGroup") {
-      this.ended ??= this.queryEnded(connection, node.hours, node.user);
+      if (!this.ended) {
+        this.ended = this.queryEnded(connection, node.hours, node.user);
+        // The group's description shows the number of jobs once they are loaded.
+        void this.ended.then(() => this.changed.fire(this.endedGroup));
+      }
       const jobs = await this.ended;
       if (typeof jobs === "string") return [{ kind: "message", text: jobs, icon: "error" }];
       if (!jobs.length) {
@@ -234,12 +242,13 @@ export class JobBrowser implements vscode.TreeDataProvider<Node> {
       }
       case "endedJob": {
         const job = node.job;
-        const error = endedInError(job);
+        const state = endState(job);
         const item = new vscode.TreeItem(job.name, vscode.TreeItemCollapsibleState.None);
         item.id = `ended:${job.jobId}`;
-        item.description = `${job.user}  ${job.number}  ${shortTime(job.ended, todayString())}` + (error ? "  ended in error" : "");
-        item.iconPath = error ? new vscode.ThemeIcon("error", new vscode.ThemeColor("errorForeground"))
-          : new vscode.ThemeIcon("pass", new vscode.ThemeColor("testing.iconPassed"));
+        item.description = `${job.user}  ${job.number}  ${shortTime(job.ended, todayString())}` + (state === "error" ? "  ended in error" : "");
+        item.iconPath = state === "error" ? new vscode.ThemeIcon("error", new vscode.ThemeColor("errorForeground"))
+          : state === "normal" ? new vscode.ThemeIcon("pass", new vscode.ThemeColor("testing.iconPassed"))
+          : new vscode.ThemeIcon("circle-outline");
         item.tooltip = endedTooltip(job);
         item.contextValue = "ended_job";
         return item;
@@ -291,12 +300,11 @@ function endedJobsHours(): number {
 function endedTooltip(job: EndedJob): vscode.MarkdownString {
   const md = new vscode.MarkdownString(undefined, true);
   md.appendMarkdown(`**${job.jobId}**\n\n`);
-  md.appendMarkdown(endedInError(job) ? "$(error) Ended in error" : "$(pass) Ended normally");
-  const details = [job.completion && `completion ${job.completion}`, job.severity && `end severity ${job.severity}`].filter(Boolean);
-  if (details.length) md.appendText(` (${details.join(", ")})`);
+  const state = endState(job);
+  md.appendMarkdown(state === "error" ? "$(error) Ended in error" : state === "normal" ? "$(pass) Ended normally" : "$(circle-outline) Ended");
   md.appendMarkdown("\n\n");
   if (job.reason) { md.appendText(`End reason: ${job.reason}`); md.appendMarkdown("\n\n"); }
-  md.appendText(`Type: ${job.type || "-"} · Subsystem: ${job.subsystem || "-"}`);
+  md.appendText([`Type: ${job.type || "-"}`, job.subsystem && `Subsystem: ${job.subsystem}`].filter(Boolean).join(" · "));
   md.appendMarkdown("\n\n");
   if (job.entered) { md.appendText(`Entered: ${shortTime(job.entered)}`); md.appendMarkdown("\n\n"); }
   if (job.started) { md.appendText(`Started: ${shortTime(job.started)}`); md.appendMarkdown("\n\n"); }
