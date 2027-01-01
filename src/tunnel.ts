@@ -49,13 +49,14 @@ export async function tunnelPort(connection: C4iConnection, remotePort: number):
         socket.destroy();
         return;
       }
+      // pipe() passes an end on in both directions, so the last bytes (such as the debugger's request to
+      // end the session) still reach the other side before it closes. Only an error cuts both at once.
       socket.pipe(stream);
       stream.pipe(socket);
-      const end = () => { socket.destroy(); stream.destroy?.(); };
-      socket.on("error", end);
-      stream.on("error", end);
-      stream.on("close", end);
-      socket.on("close", end);
+      const abort = () => { socket.destroy(); stream.destroy?.(); };
+      socket.on("error", abort);
+      stream.on("error", abort);
+      stream.on("close", () => socket.end());
     });
   });
   await new Promise<void>((resolve, reject) => {
@@ -68,19 +69,25 @@ export async function tunnelPort(connection: C4iConnection, remotePort: number):
   return localPort;
 }
 
-/** Checks that the tunnel reaches the Debug Service: SSH forwards a channel, and the port answers. */
-export function probeTunnel(connection: C4iConnection, remotePort: number): Promise<void> {
+/**
+ * Checks that the SSH server forwards connections (AllowTcpForwarding), by forwarding one to its own SSH port.
+ * The Debug Service port is not used for this: a connection opened and closed there without a debug session
+ * is kept open by the Debug Service (CLOSE-WAIT) until it restarts.
+ */
+export function probeTunnel(connection: C4iConnection): Promise<void> {
   const client = sshClient(connection);
   if (!client) return Promise.reject(new Error("the SSH connection of Code for IBM i cannot be used for a tunnel."));
+  const sshPort = Number((connection as unknown as { currentPort?: number }).currentPort) || 22;
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("no answer through the SSH tunnel within 10 seconds.")), 10_000);
-    client.forwardOut("127.0.0.1", 0, "localhost", remotePort, (err, stream) => {
+    const timer = setTimeout(() => reject(new Error("no answer through SSH within 10 seconds.")), 10_000);
+    client.forwardOut("127.0.0.1", 0, "localhost", sshPort, (err, stream) => {
       clearTimeout(timer);
       if (err) {
-        reject(new Error(`the SSH server refused to forward to port ${remotePort} (${err.message}). Port forwarding may be off on IBM i (AllowTcpForwarding in sshd_config), or nothing listens on that port.`));
+        reject(new Error(`the SSH server on IBM i does not forward connections (${err.message}). Port forwarding may be off (AllowTcpForwarding in sshd_config).`));
         return;
       }
-      stream.destroy?.();
+      stream.on("error", () => undefined);
+      stream.end();
       resolve();
     });
   });

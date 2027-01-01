@@ -52,11 +52,7 @@ Filters are kept per system in VS Code, not on the IBM i.
 
 ## Debugging a held job
 
-A held job (`HLD`) can be debugged from the point where it was held. Attaching to it finishes only when the job is released, because the job itself has to take the debugger in:
-
-1. **Debug This Job** on the held job. Job Debug says that the job is held, and a notification stays on while the debugger waits.
-2. Set your breakpoints in the source.
-3. **Release** the job in the Job Browser. The debug session starts, and the job stops at the first breakpoint it reaches. Without a breakpoint it runs on.
+The debugger cannot attach to a held job (`HLD`): the Debug Service waits for it without end, even after the job is released. For a held job, **Debug This Job** offers **Release and Attach**, which releases the job and attaches right away. Attaching stops the job where it is, as holding it did; in the moment between the two the job runs on. To stop a running job and debug it from there, attach to it instead of holding it.
 
 ## Debugging through SSH
 

@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
-import { C4iConnection, IBMI_DEBUG_ID, debugEngineStatus, debugSettings } from "./c4i";
-import { ActiveJob, DEFAULT_RECENT_COUNT, RecentJob, addRecent, parseJobId } from "./jobs";
+import { C4iConnection, IBMI_DEBUG_ID, debugEngineStatus, debugSettings, runCL } from "./c4i";
+import { ActiveJob, DEFAULT_RECENT_COUNT, RecentJob, addRecent, buildJobControlCommand, parseJobId } from "./jobs";
 import { PasswordStore } from "./password";
 import { probeTunnel, tunnelPort } from "./tunnel";
 import { DebugSessions } from "./sessions";
@@ -41,8 +41,7 @@ export class JobDebugger {
     const held = typeof target !== "string" && target.status === "HLD";
     if (this.attaching.has(targetId.toUpperCase())) {
       // A second attach to the same job breaks the first session.
-      vscode.window.showInformationMessage(
-        `Job Debug: the debugger is still attaching to ${targetId}.` + (held ? " The job is held: attaching finishes when it is released." : ""));
+      vscode.window.showInformationMessage(`Job Debug: the debugger is still attaching to ${targetId}.`);
       return false;
     }
     if (this.sessions.get(targetId)) {
@@ -59,27 +58,29 @@ export class JobDebugger {
     const jobId = typeof target === "string" ? target : target.jobId;
     const title = typeof target === "string" ? jobId : `${target.name} (${target.user}) ${target.number}`;
     if (held) {
+      // The Debug Service never finishes attaching to a held job, not even after it is released.
       const go = await vscode.window.showWarningMessage(
         `Job ${jobId} is held.`,
         {
           modal: true,
-          detail: "The debugger finishes attaching when the job is released (Release in the Job Browser). " +
-            "Set your breakpoints before you release it: the job then runs on and stops only at a breakpoint.",
+          detail: "The debugger cannot attach to a held job. Release and Attach releases it and attaches right away: " +
+            "attaching stops the job where it is. In the moment between the two, the job runs on.",
         },
-        "Attach");
-      if (go !== "Attach") return false;
+        "Release and Attach");
+      if (go !== "Release and Attach") return false;
+      try {
+        await runCL(connection, buildJobControlCommand("RLSJOB", jobId));
+      } catch (e) {
+        vscode.window.showErrorMessage(`Job Debug: RLSJOB failed, so the debugger was not attached. ${e instanceof Error ? e.message : String(e)}`);
+        return false;
+      }
+      void vscode.commands.executeCommand("jobDebug.browser.refresh");
     }
 
     this.attaching.add(jobId.toUpperCase());
     let ok: boolean;
     try {
-      const start = () => this.startSession(connection, jobId, title, notRunning);
-      ok = held
-        ? await vscode.window.withProgress({
-          location: vscode.ProgressLocation.Notification,
-          title: `Job Debug: attaching to ${jobId}. The job is held: the session starts when it is released.`,
-        }, start)
-        : await start();
+      ok = await this.startSession(connection, jobId, title, notRunning);
     } finally {
       this.attaching.delete(jobId.toUpperCase());
     }
@@ -108,7 +109,7 @@ export class JobDebugger {
     let target = { host, port: settings.port, ignoreCertificateErrors: settings.ignoreCertificateErrors };
     if (vscode.workspace.getConfiguration("jobDebug").get<boolean>("sshTunnel", false)) {
       try {
-        await probeTunnel(connection, settings.port);
+        await probeTunnel(connection);
         target = { host: "127.0.0.1", port: await tunnelPort(connection, settings.port), ignoreCertificateErrors: true };
       } catch (e) {
         vscode.window.showErrorMessage(`Job Debug: no SSH tunnel to the Debug Service (port ${settings.port}): ${e instanceof Error ? e.message : String(e)}`,
