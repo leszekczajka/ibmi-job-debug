@@ -9,6 +9,9 @@ const RECENT_KEY = "jobDebug.recent:";
 
 /** Attaches the IBM i debugger to jobs and remembers the recently debugged ones. */
 export class JobDebugger {
+  /** Jobs whose attach has been asked for and has not finished yet (a held job's waits for its release). */
+  private readonly attaching = new Set<string>();
+
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly passwords: PasswordStore,
@@ -35,6 +38,13 @@ export class JobDebugger {
   /** Attaches to a listed job or to a typed job ID. Returns whether the debug session started. */
   async attach(connection: C4iConnection, target: ActiveJob | string): Promise<boolean> {
     const targetId = typeof target === "string" ? target : target.jobId;
+    const held = typeof target !== "string" && target.status === "HLD";
+    if (this.attaching.has(targetId.toUpperCase())) {
+      // A second attach to the same job breaks the first session.
+      vscode.window.showInformationMessage(
+        `Job Debug: the debugger is still attaching to ${targetId}.` + (held ? " The job is held: attaching finishes when it is released." : ""));
+      return false;
+    }
     if (this.sessions.get(targetId)) {
       // A second attach to the same job breaks the first session.
       vscode.window.showInformationMessage(`Job Debug: ${targetId} is already being debugged in this window.`);
@@ -48,7 +58,31 @@ export class JobDebugger {
 
     const jobId = typeof target === "string" ? target : target.jobId;
     const title = typeof target === "string" ? jobId : `${target.name} (${target.user}) ${target.number}`;
-    const ok = await this.startSession(connection, jobId, title, notRunning);
+    if (held) {
+      const go = await vscode.window.showWarningMessage(
+        `Job ${jobId} is held.`,
+        {
+          modal: true,
+          detail: "The debugger finishes attaching when the job is released (Release in the Job Browser). " +
+            "Set your breakpoints before you release it: the job then runs on and stops only at a breakpoint.",
+        },
+        "Attach");
+      if (go !== "Attach") return false;
+    }
+
+    this.attaching.add(jobId.toUpperCase());
+    let ok: boolean;
+    try {
+      const start = () => this.startSession(connection, jobId, title, notRunning);
+      ok = held
+        ? await vscode.window.withProgress({
+          location: vscode.ProgressLocation.Notification,
+          title: `Job Debug: attaching to ${jobId}. The job is held: the session starts when it is released.`,
+        }, start)
+        : await start();
+    } finally {
+      this.attaching.delete(jobId.toUpperCase());
+    }
     if (ok) {
       const recent = typeof target === "string" ? jobFromId(target) : target;
       if (recent) {

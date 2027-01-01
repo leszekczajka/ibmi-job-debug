@@ -50,6 +50,14 @@ A **Job Browser** view in the IBM i side bar (with Object Browser) lists active 
 
 Filters are kept per system in VS Code, not on the IBM i.
 
+## Debugging a held job
+
+A held job (`HLD`) can be debugged from the point where it was held. Attaching to it finishes only when the job is released, because the job itself has to take the debugger in:
+
+1. **Debug This Job** on the held job. Job Debug says that the job is held, and a notification stays on while the debugger waits.
+2. Set your breakpoints in the source.
+3. **Release** the job in the Job Browser. The debug session starts, and the job stops at the first breakpoint it reaches. Without a breakpoint it runs on.
+
 ## Debugging through SSH
 
 The debugger normally connects to the Debug Service port on IBM i (8005 by default), so that port has to be open between your computer and IBM i, next to SSH. With the setting **Job Debug: Ssh Tunnel** (`jobDebug.sshTunnel`) Job Debug sends the debug session through the SSH connection that Code for IBM i already has, as `ssh -L` would: only SSH has to be open, and the Debug Service port can be closed to the network.
