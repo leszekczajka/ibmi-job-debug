@@ -50,6 +50,22 @@ A **Job Browser** view in the IBM i side bar (with Object Browser) lists active 
 
 Filters are kept per system in VS Code, not on the IBM i.
 
+## Debugging through SSH
+
+The debugger normally connects to the Debug Service port on IBM i (8005 by default), so that port has to be open between your computer and IBM i, next to SSH. With the setting **Job Debug: Ssh Tunnel** (`jobDebug.sshTunnel`) Job Debug sends the debug session through the SSH connection that Code for IBM i already has, as `ssh -L` would: only SSH has to be open, and the Debug Service port can be closed to the network.
+
+- The SSH server on IBM i must allow port forwarding (`AllowTcpForwarding` in `sshd_config`, on by default). If it doesn't, Job Debug says so when you attach.
+- The Debug Service still has to run on IBM i: the tunnel replaces only the network path.
+- Through the tunnel the Debug Service certificate is not checked against the system name (the session goes to `127.0.0.1`). The server has already been checked by SSH, with its host key, and the session is still encrypted with TLS inside the tunnel.
+- It covers the sessions Job Debug starts. Service Entry Points set in Code for IBM i still use their own port (8008).
+
+To see that a session goes through SSH, run this SQL while it is on: the remote address is `127.0.0.1` through the tunnel, and your computer's address without it.
+
+```sql
+SELECT REMOTE_ADDRESS, REMOTE_PORT FROM QSYS2.NETSTAT_INFO
+  WHERE LOCAL_PORT = 8005 AND TCP_STATE = 'ESTABLISHED'
+```
+
 ## Requirements
 
 - [Code for IBM i](https://marketplace.visualstudio.com/items?itemName=halcyontechltd.code-for-ibmi) and [IBM i Debug](https://marketplace.visualstudio.com/items?itemName=IBM.ibmidebug)
@@ -70,6 +86,7 @@ Filters are kept per system in VS Code, not on the IBM i.
 | `jobDebug.endedJobsHours` | `24` | How many last hours Recently ended covers; `0` hides it |
 | `jobDebug.spoolLines` | `10000` | How many lines of a spooled file are read |
 | `jobDebug.jobLogMessages` | `500` | How many of a job's newest messages Show Job Log reads |
+| `jobDebug.sshTunnel` | `false` | Connect the debugger through the Code for IBM i SSH connection instead of the Debug Service port (see Debugging through SSH) |
 | `jobDebug.rememberPassword` | `true` | When access to the connection password is denied: keep the typed password in secret storage; when off it is asked once per session |
 
 Commands: **Forget Saved Password**, **Clear Recently Debugged Jobs**.

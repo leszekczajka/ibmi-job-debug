@@ -2,7 +2,7 @@
   "name": "ibmi-job-debug",
   "displayName": "Job Debug for IBM i",
   "description": "Attach the IBM i debugger to a running job (for example one waiting in MSGW) picked from a list or from the Job Browser, answer the message it waits on - over your Code for IBM i connection, no job number to paste, no launch.json.",
-  "version": "0.5.1-dev.0",
+  "version": "0.5.1-dev.1",
   "publisher": "leszekczajka",
   "author": {
     "name": "Leszek Czajka"
@@ -494,7 +494,7 @@
         "jobDebug.sshTunnel": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "**Experimental.** Connect the debugger to the IBM i Debug Service through the SSH connection of Code for IBM i, instead of directly to its port (8005). Only SSH then has to be open between your computer and IBM i. The SSH server on IBM i must allow port forwarding (`AllowTcpForwarding` in `sshd_config`). The Debug Service certificate is not checked by name then (SSH has checked the server)."
+          "markdownDescription": "Connect the debugger to the IBM i Debug Service through the SSH connection of Code for IBM i, instead of directly to its port (8005). Only SSH then has to be open between your computer and IBM i. The SSH server on IBM i must allow port forwarding (`AllowTcpForwarding` in `sshd_config`). The Debug Service certificate is not checked by name then (SSH has checked the server)."
         }
       }
     },

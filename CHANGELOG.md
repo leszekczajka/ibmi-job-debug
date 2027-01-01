@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Experimental:** setting `jobDebug.sshTunnel` connects the debugger to the Debug Service through the SSH connection of Code for IBM i, so only SSH has to be open to IBM i (the SSH server must allow port forwarding)
+- Setting `jobDebug.sshTunnel`: the debugger connects to the Debug Service through the SSH connection of Code for IBM i, so only SSH has to be open to IBM i (the SSH server must allow port forwarding). README: section Debugging through SSH
 
 ## 0.5.0
 
