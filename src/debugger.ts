@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { C4iConnection, IBMI_DEBUG_ID, debugEngineStatus, debugSettings } from "./c4i";
 import { ActiveJob, DEFAULT_RECENT_COUNT, RecentJob, addRecent, parseJobId } from "./jobs";
 import { PasswordStore } from "./password";
+import { probeTunnel, tunnelPort } from "./tunnel";
 import { DebugSessions } from "./sessions";
 
 const RECENT_KEY = "jobDebug.recent:";
@@ -67,6 +68,21 @@ export class JobDebugger {
     const user = connection.currentUser.toUpperCase();
     const settings = debugSettings(connection);
 
+    // Through SSH: the session goes to a local port that the Code for IBM i SSH connection forwards to
+    // the Debug Service. The certificate names the system, not 127.0.0.1, so it cannot be checked by name;
+    // SSH has already checked the server by its host key.
+    let target = { host, port: settings.port, ignoreCertificateErrors: settings.ignoreCertificateErrors };
+    if (vscode.workspace.getConfiguration("jobDebug").get<boolean>("sshTunnel", false)) {
+      try {
+        await probeTunnel(connection, settings.port);
+        target = { host: "127.0.0.1", port: await tunnelPort(connection, settings.port), ignoreCertificateErrors: true };
+      } catch (e) {
+        vscode.window.showErrorMessage(`Job Debug: no SSH tunnel to the Debug Service (port ${settings.port}): ${e instanceof Error ? e.message : String(e)}`,
+          { modal: true, detail: "Turn off the setting jobDebug.sshTunnel to connect to the port directly." });
+        return false;
+      }
+    }
+
     // The Code for IBM i connection password first; our own stored copy only when that is not given.
     const connectionPassword = await this.passwords.fromConnection(host, user);
     let password = connectionPassword ?? await this.passwords.get(host, user) ?? await this.passwords.ask(host, user);
@@ -77,10 +93,10 @@ export class JobDebugger {
         name: `IBM i job ${title}`,
         user,
         password,
-        host,
-        port: settings.port,
+        host: target.host,
+        port: target.port,
         secure: true,
-        ignoreCertificateErrors: settings.ignoreCertificateErrors,
+        ignoreCertificateErrors: target.ignoreCertificateErrors,
         jobId,
         trace: settings.trace,
       };

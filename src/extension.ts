@@ -3,6 +3,7 @@ import { registerJobBrowser } from "./browser";
 import { JOBLOG_SCHEME, registerJobLog } from "./joblogView";
 import { parseJobId } from "./jobs";
 import { C4iConnection, getConnection, onConnectionChange } from "./c4i";
+import { closeTunnel } from "./tunnel";
 import { JobDebugger } from "./debugger";
 import { PasswordStore } from "./password";
 import { pickJob } from "./picker";
@@ -15,7 +16,11 @@ export function activate(context: vscode.ExtensionContext) {
   const jobDebugger = new JobDebugger(context, passwords, sessions);
   const views = registerJobLog(context);
   const browser = registerJobBrowser(context, jobDebugger, views);
-  void onConnectionChange(context, () => browser.refresh());
+  void onConnectionChange(context, () => {
+    closeTunnel(); // A tunnel belongs to one SSH connection.
+    browser.refresh();
+  });
+  context.subscriptions.push({ dispose: closeTunnel });
 
   context.subscriptions.push(
     vscode.commands.registerCommand("jobDebug.attach", async () => {
