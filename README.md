@@ -52,7 +52,7 @@ Filters are kept per system in VS Code, not on the IBM i.
 
 ## Debugging a held job
 
-The debugger cannot attach to a held job (`HLD`): the Debug Service waits for it without end, even after the job is released. For a held job, **Debug This Job** offers **Release and Attach**, which releases the job and attaches right away. Attaching stops the job where it is, as holding it did; in the moment between the two the job runs on. To stop a running job and debug it from there, attach to it instead of holding it.
+IBM i does not allow debugging a held job (`HLD`). For a held job, **Debug This Job** offers **Release and Attach**: it releases the job and attaches right away. Attaching stops the job where it is, as holding it did, but in the moment between the two the job runs on. To stop a running job and debug it from there, attach to it instead of holding it.
 
 ## Debugging through SSH
 

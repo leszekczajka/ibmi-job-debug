@@ -58,7 +58,7 @@ export class JobDebugger {
     const jobId = typeof target === "string" ? target : target.jobId;
     const title = typeof target === "string" ? jobId : `${target.name} (${target.user}) ${target.number}`;
     if (held) {
-      // The Debug Service never finishes attaching to a held job, not even after it is released.
+      // IBM i does not allow debugging a held job: the attach would wait without end.
       const go = await vscode.window.showWarningMessage(
         `Job ${jobId} is held.`,
         {
