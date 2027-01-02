@@ -5,6 +5,7 @@
 - Setting `jobDebug.sshTunnel`: the debugger connects to the Debug Service through the SSH connection of Code for IBM i, so only SSH has to be open to IBM i (the SSH server must allow port forwarding). README: section Debugging through SSH
 - Debugging a held job: IBM i does not allow it, so Debug This Job on a held job offers **Release and Attach** instead (it releases the job and attaches right away). README: section Debugging a held job
 - SSH tunnel: a connection is closed the way the debugger closes it, so its last data still reaches the Debug Service, and the check that the SSH server forwards connections no longer opens a connection to the Debug Service (those were left open on IBM i, in CLOSE-WAIT)
+- Attaching no longer saves open editors first: an untitled one in the active tab used to open Save As
 - An attach that is still in progress is not started a second time (it used to open several sessions for the same job)
 
 ## 0.5.0

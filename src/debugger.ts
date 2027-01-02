@@ -135,7 +135,9 @@ export class JobDebugger {
         jobId,
         trace: settings.trace,
       };
-      if (await vscode.debug.startDebugging(undefined, config)) return true;
+      // Attaching builds nothing, so open editors are not saved first (VS Code's debug.saveBeforeStart would
+      // otherwise ask where to save an untitled one).
+      if (await vscode.debug.startDebugging(undefined, config, { suppressSaveBeforeStart: true })) return true;
       if (attempt > 0) return false;
 
       // The debugger shows its own error. When the debug engine is not running, the password is not the cause.
