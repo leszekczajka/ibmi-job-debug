@@ -62,13 +62,6 @@ The debugger normally connects to the Debug Service port on IBM i (8005 by defau
 - The Debug Service still has to run on IBM i: the tunnel replaces only the network path.
 - Through the tunnel the Debug Service certificate is not checked against the system name (the session goes to `127.0.0.1`). The server has already been checked by SSH, with its host key, and the session is still encrypted with TLS inside the tunnel.
 
-To see that a session goes through SSH, run this SQL while it is on: the remote address is `127.0.0.1` through the tunnel, and your computer's address without it.
-
-```sql
-SELECT REMOTE_ADDRESS, REMOTE_PORT FROM QSYS2.NETSTAT_INFO
-  WHERE LOCAL_PORT = 8005 AND TCP_STATE = 'ESTABLISHED'
-```
-
 ## Requirements
 
 - [Code for IBM i](https://marketplace.visualstudio.com/items?itemName=halcyontechltd.code-for-ibmi) and [IBM i Debug](https://marketplace.visualstudio.com/items?itemName=IBM.ibmidebug)
