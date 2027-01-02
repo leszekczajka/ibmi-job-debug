@@ -7,3 +7,4 @@ tsconfig.json
 *.vsix
 .gitignore
 .github/**
+images/screenshots/**

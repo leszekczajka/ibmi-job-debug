@@ -466,9 +466,9 @@ async function editFilter(current?: JobFilter): Promise<JobFilter | undefined> {
   const title = current ? `Edit filter "${current.name}"` : "New Job Browser filter";
   const steps: { key: keyof JobFilter; prompt: string; placeholder: string }[] = [
     { key: "name", prompt: "Filter name", placeholder: "e.g. SFT batch jobs" },
-    { key: "subsystem", prompt: "Subsystems (comma-separated, * as wildcard, empty = all)", placeholder: "e.g. SFTDEVM*, QBATCH" },
-    { key: "user", prompt: "Job users (comma-separated, * as wildcard, *CURRENT = you, empty = all)", placeholder: "e.g. DV_*_SFT or *CURRENT" },
-    { key: "job", prompt: "Job names (comma-separated, * as wildcard, empty = all)", placeholder: "e.g. OUT_*, PUB_STA" },
+    { key: "subsystem", prompt: "Subsystems (comma-separated, * as wildcard, empty = all)", placeholder: "e.g. MYSBS*, QBATCH" },
+    { key: "user", prompt: "Job users (comma-separated, * as wildcard, *CURRENT = you, empty = all)", placeholder: "e.g. DEV* or *CURRENT" },
+    { key: "job", prompt: "Job names (comma-separated, * as wildcard, empty = all)", placeholder: "e.g. OUT_*, MYJOB" },
     { key: "status", prompt: "Job statuses (comma-separated, empty = all)", placeholder: "e.g. MSGW or MSGW, LCKW" },
   ];
 

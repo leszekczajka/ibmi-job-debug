@@ -18,14 +18,14 @@ const count = (sql: string) => (sql.match(/\?/g) ?? []).length;
 
 test("job query: my jobs and MSGW by default, recent jobs included", () => {
   const q = buildJobQuery({
-    me: "pg_dp0326",
+    me: "devusr",
     scope: { allUsers: false, onlyMsgw: false },
     jobTypes: ["BCH", "int"],
     excludeNames: ["QZSHSH"],
-    recent: [{ name: "PUB_STA", user: "DV_PUB_SFT" }],
+    recent: [{ name: "MYJOB", user: "BATCHUSR" }],
   });
   assert.equal(count(q.sql), q.bindings.length);
-  assert.deepEqual(q.bindings, ["BCH", "INT", "QZSHSH", "PG_DP0326", "PG_DP0326", "PUB_STA", "DV_PUB_SFT"]);
+  assert.deepEqual(q.bindings, ["BCH", "INT", "QZSHSH", "DEVUSR", "DEVUSR", "MYJOB", "BATCHUSR"]);
   assert.match(q.sql, /DETAILED_INFO => 'NONE'/);
   assert.match(q.sql, /JOB_USER = \? OR AUTHORIZATION_NAME = \? OR JOB_STATUS = 'MSGW'/);
   assert.match(q.sql, /\(JOB_NAME_SHORT = \? AND JOB_USER = \?\)/);
@@ -47,21 +47,21 @@ test("job query: only MSGW, recent jobs not added", () => {
 });
 
 test("inquiry queries: QSYSOPR first, then the job log; each binds the job", () => {
-  const qs = buildInquiryQueries("282168/DV_PUB_SFT/PUB_STA");
+  const qs = buildInquiryQueries("282168/BATCHUSR/MYJOB");
   assert.match(qs[0].sql, /QSYSOPR/);
   assert.match(qs[1].sql, /JOBLOG_INFO/);
   for (const q of qs) {
     assert.equal(count(q.sql), 1);
-    assert.deepEqual(q.bindings, ["282168/DV_PUB_SFT/PUB_STA"]);
+    assert.deepEqual(q.bindings, ["282168/BATCHUSR/MYJOB"]);
   }
 });
 
 test("row to job", () => {
   const j = rowToJob({
-    JOB_NAME: "282168/DV_PUB_SFT/PUB_STA", JOB_NAME_SHORT: "PUB_STA", JOB_USER: "DV_PUB_SFT", JOB_NUMBER: "282168",
-    JOB_STATUS: "DEQW", JOB_TYPE: "BCH", SUBSYSTEM: "QBATCH", FUNCTION_TYPE: "PGM", FUNCTION: "jvmStartPa", AUTHORIZATION_NAME: "DV_PUB_SFT",
+    JOB_NAME: "282168/BATCHUSR/MYJOB", JOB_NAME_SHORT: "MYJOB", JOB_USER: "BATCHUSR", JOB_NUMBER: "282168",
+    JOB_STATUS: "DEQW", JOB_TYPE: "BCH", SUBSYSTEM: "QBATCH", FUNCTION_TYPE: "PGM", FUNCTION: "jvmStartPa", AUTHORIZATION_NAME: "BATCHUSR",
   });
-  assert.equal(j.jobId, "282168/DV_PUB_SFT/PUB_STA");
+  assert.equal(j.jobId, "282168/BATCHUSR/MYJOB");
   assert.equal(j.func, "PGM-jvmStartPa");
   const partial = rowToJob({ JOB_NAME: "000123/USR/NAME", FUNCTION: null });
   assert.equal(partial.name, "NAME");
@@ -71,9 +71,9 @@ test("row to job", () => {
 });
 
 test("parse typed job ID", () => {
-  assert.equal(parseJobId(" 282168/dv_pub_sft/pub_sta "), "282168/DV_PUB_SFT/PUB_STA");
-  assert.equal(parseJobId("*/DV_PUB_SFT/PUB_STA"), undefined);
-  assert.equal(parseJobId("PUB_STA"), undefined);
+  assert.equal(parseJobId(" 282168/batchusr/myjob "), "282168/BATCHUSR/MYJOB");
+  assert.equal(parseJobId("*/BATCHUSR/MYJOB"), undefined);
+  assert.equal(parseJobId("MYJOB"), undefined);
   assert.equal(parseJobId("12345/A/B"), undefined);
 });
 
@@ -93,11 +93,11 @@ test("grouping: recent first (all instances), then MSGW, then my jobs; others' j
     job("000001/ME/MINE"),
     job("000002/OTHER/STUCK", "MSGW"),
     job("000003/OTHER/NOTMINE"),
-    job("000004/DV/PUB_STA"),
-    job("000005/DV/PUB_STA"),
+    job("000004/DV/MYJOB"),
+    job("000005/DV/MYJOB"),
     job("000006/QUSER/QZDASOINIT", "TIMW", "ME"),
   ];
-  const g = groupJobs(jobs, [{ name: "PUB_STA", user: "DV" }], { allUsers: false, onlyMsgw: false }, "me");
+  const g = groupJobs(jobs, [{ name: "MYJOB", user: "DV" }], { allUsers: false, onlyMsgw: false }, "me");
   assert.deepEqual(g.recent.map(j => j.number), ["000004", "000005"]);
   assert.deepEqual(g.msgw.map(j => j.number), ["000002"]);
   assert.deepEqual(g.other.map(j => j.number), ["000001", "000006"]);
@@ -110,16 +110,16 @@ test("grouping: recent first (all instances), then MSGW, then my jobs; others' j
   assert.deepEqual(msgw.msgw.map(j => j.number), ["000002"]);
 
   // "Only MSGW" hides recently debugged jobs that are not waiting for a reply.
-  const recentMsgw = groupJobs(jobs, [{ name: "PUB_STA", user: "DV" }, { name: "STUCK", user: "OTHER" }], { allUsers: false, onlyMsgw: true }, "me");
+  const recentMsgw = groupJobs(jobs, [{ name: "MYJOB", user: "DV" }, { name: "STUCK", user: "OTHER" }], { allUsers: false, onlyMsgw: true }, "me");
   assert.deepEqual(recentMsgw.recent.map(j => j.number), ["000002"]);
   assert.deepEqual(recentMsgw.msgw, []);
   assert.deepEqual(recentMsgw.other, []);
 });
 
-const opts = { me: "pg_dp0326", jobTypes: ["BCH"], excludeNames: [] as string[] };
+const opts = { me: "devusr", jobTypes: ["BCH"], excludeNames: [] as string[] };
 
 test("filter criteria: lists, *ALL and empty mean any", () => {
-  assert.deepEqual(criterionValues(" sftdevm*, qbatch "), ["SFTDEVM*", "QBATCH"]);
+  assert.deepEqual(criterionValues(" mysbs*, qbatch "), ["MYSBS*", "QBATCH"]);
   assert.equal(criterionValues(""), undefined);
   assert.equal(criterionValues("*ALL"), undefined);
   assert.equal(criterionValues("*"), undefined);
@@ -133,12 +133,12 @@ test("filter query: MSGW", () => {
 });
 
 test("filter query: *CURRENT user, wildcards with literal underscore", () => {
-  const q = buildFilterQuery({ name: "x", user: "*CURRENT, DV_*_SFT", subsystem: "SFTDEVM*", job: "PUB_STA" }, opts);
+  const q = buildFilterQuery({ name: "x", user: "*CURRENT, DEV_*_USR", subsystem: "MYSBS*", job: "MYJOB" }, opts);
   assert.equal(count(q.sql), q.bindings.length);
   assert.match(q.sql, /\(JOB_USER = \? OR AUTHORIZATION_NAME = \? OR JOB_USER LIKE \? ESCAPE '\\'\)/);
   assert.match(q.sql, /SUBSYSTEM LIKE \? ESCAPE/);
   assert.match(q.sql, /JOB_NAME_SHORT = \?/);
-  assert.deepEqual(q.bindings, ["BCH", "SFTDEVM%", "PG_DP0326", "PG_DP0326", "DV\\_%\\_SFT", "PUB_STA"]);
+  assert.deepEqual(q.bindings, ["BCH", "MYSBS%", "DEVUSR", "DEVUSR", "DEV\\_%\\_USR", "MYJOB"]);
 });
 
 test("filter query: no criteria lists everything but the base conditions", () => {
@@ -193,9 +193,9 @@ test("reply: a listed reply in another case becomes the listed one", () => {
 });
 
 test("hold and release commands", () => {
-  assert.equal(buildJobControlCommand("HLDJOB", "282168/dv_pub_sft/pub_sta"), "HLDJOB JOB(282168/DV_PUB_SFT/PUB_STA)");
-  assert.equal(buildJobControlCommand("RLSJOB", "282168/DV_PUB_SFT/PUB_STA"), "RLSJOB JOB(282168/DV_PUB_SFT/PUB_STA)");
-  assert.throws(() => buildJobControlCommand("HLDJOB", "PUB_STA; DLTLIB X"));
+  assert.equal(buildJobControlCommand("HLDJOB", "282168/batchusr/myjob"), "HLDJOB JOB(282168/BATCHUSR/MYJOB)");
+  assert.equal(buildJobControlCommand("RLSJOB", "282168/BATCHUSR/MYJOB"), "RLSJOB JOB(282168/BATCHUSR/MYJOB)");
+  assert.throws(() => buildJobControlCommand("HLDJOB", "MYJOB; DLTLIB X"));
 });
 
 test("job log query binds the job and limits the rows", () => {
@@ -226,9 +226,9 @@ test("job log text: oldest first, commands as requests, help for errors only", (
 });
 
 test("end job command", () => {
-  assert.equal(buildEndJobCommand("282168/dv_pub_sft/pub_sta", "*CNTRLD"), "ENDJOB JOB(282168/DV_PUB_SFT/PUB_STA) OPTION(*CNTRLD) DELAY(30)");
-  assert.equal(buildEndJobCommand("282168/DV_PUB_SFT/PUB_STA", "*IMMED"), "ENDJOB JOB(282168/DV_PUB_SFT/PUB_STA) OPTION(*IMMED)");
-  assert.throws(() => buildEndJobCommand("PUB_STA) OPTION(*IMMED", "*CNTRLD"));
+  assert.equal(buildEndJobCommand("282168/batchusr/myjob", "*CNTRLD"), "ENDJOB JOB(282168/BATCHUSR/MYJOB) OPTION(*CNTRLD) DELAY(30)");
+  assert.equal(buildEndJobCommand("282168/BATCHUSR/MYJOB", "*IMMED"), "ENDJOB JOB(282168/BATCHUSR/MYJOB) OPTION(*IMMED)");
+  assert.throws(() => buildEndJobCommand("MYJOB) OPTION(*IMMED", "*CNTRLD"));
 });
 
 const stackRows = [
@@ -283,17 +283,17 @@ test("spool data query and text", () => {
 });
 
 test("recently ended jobs: query, rows, error state, times", () => {
-  const q = buildEndedQuery({ user: "PG_DP0326", hours: 24, limit: 50 });
+  const q = buildEndedQuery({ user: "DEVUSR", hours: 24, limit: 50 });
   assert.equal(count(q.sql), q.bindings.length);
   assert.match(q.sql, /JOB_STATUS_FILTER => '\*OUTQ'/);
   assert.match(q.sql, /ORDER BY JOB_END_TIME DESC/);
-  const j = rowToEndedJob({ JOB_NAME: "289470/PG_DP0326/SFTDFTJOBD", JOB_TYPE: "BCH", JOB_END_TIME: "2026-12-27 12:04:01.123456", COMPLETION_STATUS: "ABNORMAL", JOB_END_SEVERITY: 40 });
-  assert.deepEqual([j.number, j.user, j.name], ["289470", "PG_DP0326", "SFTDFTJOBD"]);
+  const j = rowToEndedJob({ JOB_NAME: "289470/DEVUSR/MYJOB", JOB_TYPE: "BCH", JOB_END_TIME: "2026-12-27 12:04:01.123456", COMPLETION_STATUS: "ABNORMAL", JOB_END_SEVERITY: 40 });
+  assert.deepEqual([j.number, j.user, j.name], ["289470", "DEVUSR", "MYJOB"]);
   assert.equal(endState(j), "error");
   assert.equal(endState({ ...j, completion: "NORMAL" }), "normal");
   assert.equal(endState({ ...j, completion: "" }), "unknown");
   assert.equal(shortTime(j.ended, "2026-12-27"), "12:04:01");
   assert.equal(shortTime(j.ended, "2026-12-26"), "2026-12-27 12:04:01");
   assert.equal(applyJobSettings([j, { ...j, name: "QZSHSH" }], ["BCH"], ["qzshsh"]).length, 1);
-  assert.deepEqual(applyJobSettings([j, { ...j, name: "QZDASOINIT", type: "PJ" }], ["BCH", "INT"], []).map(x => x.name), ["SFTDFTJOBD"]);
+  assert.deepEqual(applyJobSettings([j, { ...j, name: "QZDASOINIT", type: "PJ" }], ["BCH", "INT"], []).map(x => x.name), ["MYJOB"]);
 });

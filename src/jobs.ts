@@ -239,7 +239,7 @@ export function rowToJob(row: Record<string, unknown>): ActiveJob {
 
 const JOB_ID = /^\s*(\d{6})\/([A-Z0-9_$#@.]{1,10})\/([A-Z0-9_$#@.]{1,10})\s*$/i;
 
-/** Normalizes a typed job ID ("282168/dv_pub_sft/pub_sta" → "282168/DV_PUB_SFT/PUB_STA"). */
+/** Normalizes a typed job ID ("282168/batchusr/myjob" → "282168/BATCHUSR/MYJOB"). */
 export function parseJobId(text: string): string | undefined {
   const m = JOB_ID.exec(text);
   return m ? `${m[1]}/${m[2]}/${m[3]}`.toUpperCase() : undefined;

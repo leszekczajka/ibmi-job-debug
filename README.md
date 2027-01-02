@@ -10,6 +10,8 @@ Code for IBM i can debug a program it starts (batch) or one that hits a service 
 - **No `launch.json`.** Host, user, port and certificate settings come from the Code for IBM i connection.
 - **No separate password.** The debugger uses the Code for IBM i connection password: Code for IBM i asks you once per connection to allow Job Debug to use it. If you deny it, the password is asked once and kept in VS Code's secret storage (OS credential manager).
 
+![A job's debug session: the current line in the source, variables and call stack](images/screenshots/debugging.png)
+
 ## Installation
 
 - **VS Code:** install from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=leszekczajka.ibmi-job-debug) (search for "Job Debug for IBM i" in the Extensions view).
@@ -25,7 +27,7 @@ Code for IBM i can debug a program it starts (batch) or one that hits a service 
    - Run and Debug view, **IBM i Debugger** section: the bug icon in the section header (shown when the section is expanded and you hover over it; during a debug session also on the Call Stack section)
 
    Or skip the list: in the [Job Browser](#job-browser), use **Debug** on a job.
-3. Pick a job. You can filter by typing (name, user, number, status, program), or type a full job ID such as `282168/DV_PUB_SFT/PUB_STA`.
+3. Pick a job. You can filter by typing (name, user, number, status, program), or type a full job ID such as `282168/BATCHUSR/MYJOB`.
 
 The debugger stops the job where it is and shows the current line. For a job in MSGW you see the statement it stopped on and its variables before you answer the message.
 
@@ -34,6 +36,8 @@ List buttons: refresh, only jobs in MSGW, and your jobs (plus every MSGW job) / 
 ## Job Browser
 
 A **Job Browser** view in the IBM i side bar (with Object Browser) lists active jobs by **filter** and, under each filter, by **subsystem**.
+
+![Job Browser with a job's context menu](images/screenshots/job-browser.png)
 
 - Two filters to start with: **Waiting for a reply (MSGW)** and **My jobs**. Add your own with **+**: a name and, each as a comma-separated list with `*` as a wildcard, subsystems, job users (`*CURRENT` = you), job names and statuses. Move a filter with its **Move Down** / **Move Up** buttons or by dragging it; edit or delete it from its context menu
 - Jobs in MSGW have a warning icon, the message ID next to them and the message in the tooltip
@@ -47,6 +51,8 @@ A **Job Browser** view in the IBM i side bar (with Object Browser) lists active 
 - **Hold Job** / **Release Job** in a job's context menu (`HLDJOB` / `RLSJOB`, after a confirmation); held jobs have a pause icon
 - **End Job...** in a job's context menu: controlled (`ENDJOB OPTION(*CNTRLD) DELAY(30)`) or immediate (`OPTION(*IMMED)`), after a confirmation that shows the command
 - **Copy Job ID**, **Refresh**, **Reset Filters to Defaults**
+
+![A job log in an editor tab](images/screenshots/job-log.png)
 
 Filters are kept per system in VS Code, not on the IBM i.
 
